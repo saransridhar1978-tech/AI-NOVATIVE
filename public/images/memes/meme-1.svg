@@ -1,0 +1,82 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="70%">
+      <stop offset="0%" stop-color="#483b54"/>
+      <stop offset="52%" stop-color="#2c2830"/>
+      <stop offset="100%" stop-color="#18151c"/>
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="48%" r="36%">
+      <stop offset="0%" stop-color="#f3bf4c" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#f3bf4c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b6a6c4" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#6b587c" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#2c2830" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef6e4"/>
+      <stop offset="50%" stop-color="#f3bf4c"/>
+      <stop offset="100%" stop-color="#b78926"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="295" r="240" fill="url(#goldGlow)"/>
+  <rect x="22" y="22" width="756" height="556" rx="18" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" stroke-opacity="0.5"/>
+  <rect x="32" y="32" width="736" height="536" rx="13" fill="none" stroke="#6b587c" stroke-width="1" stroke-opacity="0.45"/>
+
+  <!-- Giant floating hourglass left -->
+  <g transform="translate(175 290) rotate(-12)" opacity="0.78">
+    <polygon points="-42,-92 42,-92 8,-6 42,92 -42,92 -8,-6" fill="url(#glass)" stroke="#f3bf4c" stroke-width="1.5"/>
+    <polygon points="-28,-74 28,-74 5,-14 -5,-14" fill="#f3bf4c" fill-opacity="0.28"/>
+    <polygon points="-6,30 6,30 30,84 -30,84" fill="#f3bf4c" fill-opacity="0.62"/>
+    <rect x="-50" y="-100" width="100" height="9" rx="4" fill="url(#goldGrad)"/>
+    <rect x="-50" y="91" width="100" height="9" rx="4" fill="url(#goldGrad)"/>
+  </g>
+  <!-- Giant floating hourglass right -->
+  <g transform="translate(628 295) rotate(11)" opacity="0.7">
+    <polygon points="-38,-82 38,-82 7,-5 38,82 -38,82 -7,-5" fill="url(#glass)" stroke="#f3bf4c" stroke-width="1.5"/>
+    <polygon points="-24,-62 24,-62 4,-12 -4,-12" fill="#f3bf4c" fill-opacity="0.42"/>
+    <polygon points="-5,44 5,44 26,76 -26,76" fill="#f3bf4c" fill-opacity="0.72"/>
+    <rect x="-46" y="-90" width="92" height="8" rx="4" fill="url(#goldGrad)"/>
+    <rect x="-46" y="82" width="92" height="8" rx="4" fill="url(#goldGrad)"/>
+  </g>
+
+  <!-- Central Velvet Chair & Calm Crystal King -->
+  <g transform="translate(400 325)">
+    <ellipse cx="0" cy="112" rx="130" ry="22" fill="#161419" fill-opacity="0.72"/>
+    <!-- Chair back -->
+    <rect x="-78" y="-96" width="156" height="175" rx="34" fill="#483b54" stroke="#f3bf4c" stroke-width="2" stroke-opacity="0.58"/>
+    <rect x="-62" y="-78" width="124" height="128" rx="24" fill="#594968" fill-opacity="0.55" stroke="#d5cbe0" stroke-opacity="0.16"/>
+    <!-- Armrests -->
+    <rect x="-98" y="8" width="32" height="88" rx="14" fill="#352b3f" stroke="#f3bf4c" stroke-width="1.4" stroke-opacity="0.5"/>
+    <rect x="66" y="8" width="32" height="88" rx="14" fill="#352b3f" stroke="#f3bf4c" stroke-width="1.4" stroke-opacity="0.5"/>
+    <!-- Cushion -->
+    <rect x="-76" y="42" width="152" height="58" rx="16" fill="#6b587c" stroke="#f3bf4c" stroke-width="1.4" stroke-opacity="0.45"/>
+    <!-- Crystal King silhouette -->
+    <polygon points="0,-58 32,20 42,68 -42,68 -32,20" fill="url(#glass)" stroke="url(#goldGrad)" stroke-width="2"/>
+    <polygon points="0,-58 32,20 0,34" fill="#fef6e4" fill-opacity="0.16"/>
+    <circle cx="0" cy="-68" r="24" fill="url(#glass)" stroke="#f3bf4c" stroke-width="2"/>
+    <!-- Gold Crown -->
+    <polygon points="-24,-84 -18,-112 -6,-94 0,-120 6,-94 18,-112 24,-84" fill="url(#goldGrad)" stroke="#fef6e4" stroke-width="1"/>
+    <!-- Calm face dots -->
+    <line x1="-10" y1="-69" x2="-4" y2="-69" stroke="#fef6e4" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="4" y1="-69" x2="10" y2="-69" stroke="#fef6e4" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-7,-59 Q0,-54 7,-59" fill="none" stroke="#f3bf4c" stroke-width="2" stroke-linecap="round"/>
+    <!-- Tiny golden cup -->
+    <polygon points="44,18 62,18 58,42 48,42" fill="url(#goldGrad)"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g fill="#f3bf4c" opacity="0.85">
+    <path d="M295 162 L298 171 L307 174 L298 177 L295 186 L292 177 L283 174 L292 171 Z"/>
+    <path d="M510 148 L513 155 L520 158 L513 161 L510 168 L507 161 L500 158 L507 155 Z"/>
+    <circle cx="330" cy="435" r="2.6"/>
+    <circle cx="485" cy="415" r="3"/>
+  </g>
+
+  <!-- Top & Bottom Captions -->
+  <text x="400" y="96" text-anchor="middle" fill="#fcebc4" font-family="Georgia, serif" font-size="38" font-weight="700" letter-spacing="3">ME AT 11:57 PM</text>
+  <text x="400" y="518" text-anchor="middle" fill="url(#goldGrad)" font-family="Georgia, serif" font-size="34" font-weight="700" letter-spacing="2.2">TRUSTING THE 3-MINUTE DRAFT</text>
+  <text x="400" y="548" text-anchor="middle" fill="#b6a6c4" font-family="sans-serif" font-size="12" letter-spacing="5">EXHIBITION NO. 01 Â· AI NOVATIVE ARCHIVE</text>
+</svg>

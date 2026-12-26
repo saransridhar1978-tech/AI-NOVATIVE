@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { formatHMS, computeLeaderboard, exportLeaderboardToCsv, validateEmail } from "../src/lib/utils.ts";
+import {
+  teamRegistrationSchema,
+  judgeScoreSchema,
+  adminUsernameSchema,
+  passwordChangeSchema,
+  timerUpdateSchema,
+  submissionMetadataSchema,
+} from "../src/lib/validation/schemas.ts";
+import type { Team, ScoreBreakdown } from "../src/types/competition.ts";
+
+describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
+  it("formats HH : MM : SS countdown cleanly", () => {
+    const r = formatHMS(3665);
+    assert.equal(r.formatted, "01 : 01 : 05");
+    assert.equal(formatHMS(-10).formatted, "00 : 00 : 00");
+  });
+
+  it("enforces strictly 3 fixed admin usernames", () => {
+    assert.equal(adminUsernameSchema.safeParse("saran").success, true);
+    assert.equal(adminUsernameSchema.safeParse("anusha").success, true);
+    assert.equal(adminUsernameSchema.safeParse("varshika").success, true);
+    assert.equal(adminUsernameSchema.safeParse("intruder").success, false);
+  });
+
+  it("enforces 3-member team registration and password match", () => {
+    const valid = teamRegistrationSchema.safeParse({
+      teamCode: "AIN-204",
+      name: "Pixel Royals",
+      leaderName: "Aarav",
+      member2Name: "Meera",
+      member3Name: "Rohan",
+      college: "Design Institute",
+      email: "royals@college.edu",
+      password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
+    });
+    assert.equal(valid.success, true);
+
+    const missingMember = teamRegistrationSchema.safeParse({
+      teamCode: "AIN-205",
+      name: "Duo Only",
+      leaderName: "Aarav",
+      member2Name: "Meera",
+      member3Name: "",
+      college: "Design Institute",
+      email: "duo@college.edu",
+      password: "StrongPassword123!",
+      confirmPassword: "StrongPassword123!",
+    });
+    assert.equal(missingMember.success, false);
+
+    const mismatch = teamRegistrationSchema.safeParse({
+      teamCode: "AIN-206",
+      name: "Mismatch",
+      leaderName: "Aarav",
+      member2Name: "Meera",
+      member3Name: "Rohan",
+      college: "Design Institute",
+      email: "mismatch@college.edu",
+      password: "PasswordOne!",
+      confirmPassword: "PasswordTwo!",
+    });
+    assert.equal(mismatch.success, false);
+  });
+
+  it("rejects round numbers outside 1..3", () => {
+    assert.equal(
+      timerUpdateSchema.safeParse({ roundId: 4, action: "start" }).success,
+      false
+    );
+    assert.equal(
+      timerUpdateSchema.safeParse({ roundId: 3, action: "start" }).success,
+      true
+    );
+  });
+
+  it("validates judging criteria bounds 0..25", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    assert.equal(
+      judgeScoreSchema.safeParse({
+        submissionId: id,
+        teamId: id,
+        roundId: 1,
+        creativity: 25,
+        humour: 24,
+        relevance: 23,
+        originality: 22,
+        comments: "Strong framing",
+      }).success,
+      true
+    );
+    assert.equal(
+      judgeScoreSchema.safeParse({
+        submissionId: id,
+        teamId: id,
+        roundId: 1,
+        creativity: 30,
+        humour: 24,
+        relevance: 23,
+        originality: 22,
+      }).success,
+      false
+    );
+  });
+
+  it("validates MIME types and 5 MB storage cap on submissions", () => {
+    assert.equal(
+      submissionMetadataSchema.safeParse({
+        roundId: 1,
+        title: "Clean Meme",
+        fileName: "meme.webp",
+        mimeType: "image/webp",
+        fileSizeBytes: 240_000,
+        storagePath: "uid/round-1/meme.webp",
+      }).success,
+      true
+    );
+    assert.equal(
+      submissionMetadataSchema.safeParse({
+        roundId: 1,
+        title: "Too Huge",
+        fileName: "huge.png",
+        mimeType: "image/png",
+        fileSizeBytes: 9_000_000,
+        storagePath: "uid/round-1/huge.png",
+      }).success,
+      false
+    );
+  });
+
+  it("requires independent new password on rotation", () => {
+    assert.equal(
+      passwordChangeSchema.safeParse({
+        currentPassword: "OldPassword1!",
+        newPassword: "OldPassword1!",
+        confirmPassword: "OldPassword1!",
+      }).success,
+      false
+    );
+  });
+
+  it("ranks leaderboard accurately and escapes CSV fields", () => {
+    const teams: Team[] = [
+      {
+        id: "T1",
+        name: "Alpha",
+        leaderName: "A",
+        member2Name: "B",
+        member3Name: "C",
+        college: 'School of "Art"',
+        email: "a@edu.org",
+        registrationStatus: "active",
+        loginStatus: "online",
+        registeredAt: "",
+        lastActiveAt: "",
+        roundProgress: { 1: "shortlisted", 2: "shortlisted", 3: "winner" },
+        unlockSeen: { 2: true, 3: true },
+      },
+      {
+        id: "T2",
+        name: "Beta",
+        leaderName: "D",
+        member2Name: "E",
+        member3Name: "F",
+        college: "Lab",
+        email: "b@edu.org",
+        registrationStatus: "active",
+        loginStatus: "online",
+        registeredAt: "",
+        lastActiveAt: "",
+        roundProgress: { 1: "shortlisted", 2: "submitted", 3: "locked" },
+        unlockSeen: { 2: true, 3: false },
+      },
+    ];
+    const scores: Record<string, ScoreBreakdown> = {
+      S1: { submissionId: "S1", teamId: "T1", roundId: 1, creativity: 20, humour: 20, relevance: 20, originality: 20, total: 80, comments: "", scoredBy: "saran", updatedAt: "" },
+      S2: { submissionId: "S2", teamId: "T2", roundId: 1, creativity: 22, humour: 22, relevance: 22, originality: 22, total: 88, comments: "", scoredBy: "anusha", updatedAt: "" },
+    };
+    const lb = computeLeaderboard(teams, scores, "T1");
+    assert.equal(lb[0].team.id, "T1");
+    assert.equal(lb[0].finalStatus, "Winner");
+    const csv = exportLeaderboardToCsv(lb);
+    assert.ok(csv.includes('"School of ""Art"""'));
+    assert.equal(validateEmail("team@college.edu"), true);
+    assert.equal(validateEmail("bad-email"), false);
+  });
+});

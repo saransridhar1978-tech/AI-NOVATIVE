@@ -1,0 +1,43 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bg7" cx="50%" cy="48%" r="68%">
+      <stop offset="0%" stop-color="#483b54"/>
+      <stop offset="56%" stop-color="#2c2830"/>
+      <stop offset="100%" stop-color="#17141b"/>
+    </radialGradient>
+    <linearGradient id="gold7" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef6e4"/>
+      <stop offset="48%" stop-color="#f3bf4c"/>
+      <stop offset="100%" stop-color="#987121"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg7)"/>
+  <rect x="22" y="22" width="756" height="556" rx="18" fill="none" stroke="url(#gold7)" stroke-width="1.4" stroke-opacity="0.45"/>
+
+  <!-- Two luxury glowing crystal keys: CTRL and Z -->
+  <g transform="translate(400 292)">
+    <ellipse cx="0" cy="116" rx="220" ry="26" fill="#161419" fill-opacity="0.68"/>
+    <!-- CTRL Key -->
+    <g transform="translate(-145 -8) rotate(-6)">
+      <rect x="-88" y="-64" width="176" height="128" rx="22" fill="#352b3f" stroke="url(#gold7)" stroke-width="2.5"/>
+      <rect x="-74" y="-50" width="148" height="94" rx="16" fill="#6b587c" fill-opacity="0.45" stroke="#fef6e4" stroke-opacity="0.22"/>
+      <text x="0" y="9" text-anchor="middle" fill="#fcebc4" font-family="Georgia, serif" font-size="38" font-weight="700" letter-spacing="4">CTRL</text>
+    </g>
+    <!-- Plus badge -->
+    <circle cx="0" cy="0" r="24" fill="url(#gold7)"/>
+    <text x="0" y="10" text-anchor="middle" fill="#1f1c23" font-family="sans-serif" font-size="32" font-weight="700">+</text>
+    <!-- Z Key -->
+    <g transform="translate(145 -8) rotate(6)">
+      <rect x="-74" y="-64" width="148" height="128" rx="22" fill="#352b3f" stroke="url(#gold7)" stroke-width="2.5"/>
+      <rect x="-60" y="-50" width="120" height="94" rx="16" fill="#f3bf4c" fill-opacity="0.2" stroke="#fef6e4" stroke-opacity="0.35"/>
+      <text x="0" y="16" text-anchor="middle" fill="url(#gold7)" font-family="Georgia, serif" font-size="60" font-weight="700">Z</text>
+    </g>
+    <!-- Laurel wreath hints -->
+    <path d="M-210,-106 Q-245,-20 -205,72" fill="none" stroke="#f3bf4c" stroke-opacity="0.35" stroke-width="2"/>
+    <path d="M210,-106 Q245,-20 205,72" fill="none" stroke="#f3bf4c" stroke-opacity="0.35" stroke-width="2"/>
+  </g>
+
+  <text x="400" y="92" text-anchor="middle" fill="#fcebc4" font-family="Georgia, serif" font-size="33" font-weight="700" letter-spacing="2.6">ACKNOWLEDGEMENT SLIDE</text>
+  <text x="400" y="518" text-anchor="middle" fill="url(#gold7)" font-family="Georgia, serif" font-size="33" font-weight="700" letter-spacing="2.4">CTRL + Z IS OUR CO-FOUNDER</text>
+  <text x="400" y="548" text-anchor="middle" fill="#b6a6c4" font-family="sans-serif" font-size="12" letter-spacing="5">EXHIBITION NO. 07 Â· AI NOVATIVE ARCHIVE</text>
+</svg>

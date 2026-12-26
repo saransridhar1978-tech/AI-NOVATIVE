@@ -1,0 +1,41 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bg8" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#594968"/>
+      <stop offset="56%" stop-color="#2c2830"/>
+      <stop offset="100%" stop-color="#17141b"/>
+    </radialGradient>
+    <linearGradient id="gold8" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef6e4"/>
+      <stop offset="50%" stop-color="#f3bf4c"/>
+      <stop offset="100%" stop-color="#987121"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg8)"/>
+  <rect x="22" y="22" width="756" height="556" rx="18" fill="none" stroke="url(#gold8)" stroke-width="1.4" stroke-opacity="0.45"/>
+
+  <!-- Cascading stacked glass file cards -->
+  <g transform="translate(400 296)">
+    <g transform="translate(-52 -58) rotate(-8)">
+      <rect x="-180" y="-34" width="360" height="64" rx="12" fill="#352b3f" stroke="#6b587c" stroke-width="1.6"/>
+      <text x="-152" y="6" fill="#b6a6c4" font-family="monospace" font-size="18">meme_final.png</text>
+    </g>
+    <g transform="translate(-18 -14) rotate(-3)">
+      <rect x="-195" y="-34" width="390" height="64" rx="12" fill="#483b54" stroke="#f3bf4c" stroke-opacity="0.38" stroke-width="1.6"/>
+      <text x="-165" y="6" fill="#d5cbe0" font-family="monospace" font-size="18">meme_final_v2_REALLY.png</text>
+    </g>
+    <g transform="translate(18 32) rotate(2)">
+      <rect x="-210" y="-34" width="420" height="64" rx="12" fill="#594968" stroke="#f3bf4c" stroke-opacity="0.65" stroke-width="1.8"/>
+      <text x="-180" y="6" fill="#fcebc4" font-family="monospace" font-size="18">final_v9_USE_THIS_ONE.png</text>
+    </g>
+    <g transform="translate(42 82) rotate(5)">
+      <rect x="-220" y="-36" width="440" height="68" rx="14" fill="#2c2830" stroke="url(#gold8)" stroke-width="2.4"/>
+      <circle cx="-186" cy="-2" r="10" fill="url(#gold8)"/>
+      <text x="-162" y="6" fill="url(#gold8)" font-family="monospace" font-size="18" font-weight="700">FINAL_REAL_GOLD_OK_LAST.webp</text>
+    </g>
+  </g>
+
+  <text x="400" y="90" text-anchor="middle" fill="#fcebc4" font-family="Georgia, serif" font-size="33" font-weight="700" letter-spacing="2.4">THE EXPORT GAMBLE</text>
+  <text x="400" y="518" text-anchor="middle" fill="url(#gold8)" font-family="Georgia, serif" font-size="30" font-weight="700" letter-spacing="2">NAMED LIKE WE TRUST OURSELVES</text>
+  <text x="400" y="548" text-anchor="middle" fill="#b6a6c4" font-family="sans-serif" font-size="12" letter-spacing="5">EXHIBITION NO. 08 Â· AI NOVATIVE ARCHIVE</text>
+</svg>
