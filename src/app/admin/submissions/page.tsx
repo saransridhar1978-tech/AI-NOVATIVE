@@ -37,6 +37,7 @@ export default function MemeSubmissionsGalleryPage() {
       return (
         sub.title.toLowerCase().includes(q) ||
         sub.teamId.toLowerCase().includes(q) ||
+        (team?.teamCode?.toLowerCase().includes(q) ?? false) ||
         (team?.name.toLowerCase().includes(q) ?? false) ||
         (team?.college.toLowerCase().includes(q) ?? false)
       );
@@ -144,13 +145,19 @@ export default function MemeSubmissionsGalleryPage() {
               className="crystal-panel crystal-refract group cursor-pointer overflow-hidden rounded-3xl transition-all duration-300 hover:-translate-y-1 hover:border-gold-400/60"
             >
               <div className="relative aspect-[4/3] overflow-hidden border-b border-gold-500/18 bg-charcoal-950">
-                <img
-                  src={sub.imageUrl}
-                  alt={sub.title}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+                {sub.imageUrl ? (
+                  <img
+                    src={sub.imageUrl}
+                    alt={sub.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-xs text-purple-300">
+                    Preview unavailable
+                  </div>
+                )}
                 <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
                   <span className="rounded-full border border-gold-400/50 bg-charcoal-950/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-200 backdrop-blur-md">
                     Round {sub.roundId}
@@ -173,7 +180,7 @@ export default function MemeSubmissionsGalleryPage() {
                     <span className="font-semibold text-purple-100">
                       {team?.name ?? sub.teamId}
                     </span>
-                    <span className="text-[11px] text-gold-300">{sub.teamId}</span>
+                    <span className="text-[11px] text-gold-300">{team?.teamCode ?? sub.teamId}</span>
                   </p>
                   <p className="truncate text-purple-300">{team?.college ?? "—"}</p>
                   <p className="pt-1 text-[10px] uppercase tracking-[0.14em] text-purple-300/80">
@@ -247,7 +254,7 @@ export default function MemeSubmissionsGalleryPage() {
         title={activeSub?.title}
         subtitle={
           activeSub
-            ? `Round ${activeSub.roundId} · ${activeTeam?.name ?? activeSub.teamId} (${activeSub.teamId})`
+            ? `Round ${activeSub.roundId} · ${activeTeam?.name ?? activeSub.teamId} (${activeTeam?.teamCode ?? activeSub.teamId})`
             : undefined
         }
         maxWidthClass="max-w-4xl"
@@ -255,11 +262,17 @@ export default function MemeSubmissionsGalleryPage() {
         {activeSub && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="overflow-hidden rounded-2xl border border-gold-500/35 bg-charcoal-950 lg:col-span-7">
-              <img
-                src={activeSub.imageUrl}
-                alt={activeSub.title}
-                className="max-h-[460px] w-full object-contain"
-              />
+              {activeSub.imageUrl ? (
+                <img
+                  src={activeSub.imageUrl}
+                  alt={activeSub.title}
+                  className="max-h-[460px] w-full object-contain"
+                />
+              ) : (
+                <div className="flex h-64 items-center justify-center text-xs text-purple-300">
+                  Preview unavailable
+                </div>
+              )}
             </div>
             <div className="flex flex-col justify-between gap-5 lg:col-span-5">
               <div className="space-y-4">
@@ -346,7 +359,7 @@ export default function MemeSubmissionsGalleryPage() {
         open={Boolean(drawerTeam)}
         onClose={() => setTeamDrawerId(null)}
         title={drawerTeam?.name}
-        subtitle={drawerTeam ? `${drawerTeam.id} · ${drawerTeam.college}` : undefined}
+        subtitle={drawerTeam ? `${drawerTeam.teamCode ?? drawerTeam.id} · ${drawerTeam.college}` : undefined}
         variant="drawer"
       >
         {drawerTeam && (

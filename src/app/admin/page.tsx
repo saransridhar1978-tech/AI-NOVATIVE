@@ -66,7 +66,7 @@ export default function AdminOverviewPage() {
             Dashboard Overview
           </h1>
           <p className="mt-1 text-sm text-purple-200/85">
-            Live demonstration telemetry across all three meme challenge rounds.
+            Live event telemetry across all three meme challenge rounds.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -216,20 +216,26 @@ export default function AdminOverviewPage() {
             </Link>
           </div>
           <div className="space-y-3 overflow-y-auto pr-1">
-            {state.activities.slice(0, 7).map((act) => (
-              <div
-                key={act.id}
-                className="flex items-start gap-3 rounded-2xl border border-gold-500/14 bg-charcoal-950/40 p-3.5"
-              >
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(243,191,76,0.75)]" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs leading-relaxed text-purple-100">{act.message}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-purple-300">
-                    {act.actor} · {formatRelativeTime(act.timestamp)}
-                  </p>
+            {state.activities.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-gold-500/20 bg-charcoal-950/35 px-4 py-8 text-center text-xs text-purple-300">
+                No event activity recorded yet.
+              </p>
+            ) : (
+              state.activities.slice(0, 7).map((act) => (
+                <div
+                  key={act.id}
+                  className="flex items-start gap-3 rounded-2xl border border-gold-500/14 bg-charcoal-950/40 p-3.5"
+                >
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(243,191,76,0.75)]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs leading-relaxed text-purple-100">{act.message}</p>
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-purple-300">
+                      {act.actor} · {formatRelativeTime(act.timestamp)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -250,40 +256,52 @@ export default function AdminOverviewPage() {
             Open Gallery →
           </Link>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {state.submissions.slice(0, 4).map((sub) => {
-            const team = state.teams.find((t) => t.id === sub.teamId);
-            return (
-              <Link
-                key={sub.id}
-                href="/admin/submissions"
-                className="group overflow-hidden rounded-2xl border border-gold-500/20 bg-charcoal-950/50 transition-all hover:border-gold-400/55"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <img
-                    src={sub.imageUrl}
-                    alt={sub.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute left-2.5 top-2.5">
-                    <StatusBadge variant={sub.status} />
+        {state.submissions.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-gold-500/20 bg-charcoal-950/35 px-6 py-10 text-center text-xs text-purple-300">
+            No meme submissions have been uploaded yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {state.submissions.slice(0, 4).map((sub) => {
+              const team = state.teams.find((t) => t.id === sub.teamId);
+              return (
+                <Link
+                  key={sub.id}
+                  href="/admin/submissions"
+                  className="group overflow-hidden rounded-2xl border border-gold-500/20 bg-charcoal-950/50 transition-all hover:border-gold-400/55"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-charcoal-950">
+                    {sub.imageUrl ? (
+                      <img
+                        src={sub.imageUrl}
+                        alt={sub.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-purple-300">
+                        Preview unavailable
+                      </div>
+                    )}
+                    <div className="absolute left-2.5 top-2.5">
+                      <StatusBadge variant={sub.status} />
+                    </div>
                   </div>
-                </div>
-                <div className="p-3.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300">
-                    Round {sub.roundId} · {sub.teamId}
-                  </p>
-                  <p className="mt-1 truncate text-sm font-semibold text-purple-100">{sub.title}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-purple-300">
-                    {team?.name ?? sub.teamId}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                  <div className="p-3.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300">
+                      Round {sub.roundId} · {team?.teamCode ?? sub.teamId}
+                    </p>
+                    <p className="mt-1 truncate text-sm font-semibold text-purple-100">{sub.title}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-purple-300">
+                      {team?.name ?? sub.teamId}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

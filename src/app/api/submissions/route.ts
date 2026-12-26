@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const [{ data: round }, { data: progress }] = await Promise.all([
     auth.supabase
       .from("rounds")
-      .select("id, enabled, status, max_file_size_mb")
+      .select("id, enabled, status, max_file_size_mb, deadline_at")
       .eq("id", input.roundId)
       .single(),
     auth.supabase
@@ -55,6 +55,13 @@ export async function POST(request: Request) {
   if (!round || !round.enabled || round.status !== "open") {
     return NextResponse.json(
       { error: `Round ${input.roundId} is currently closed.` },
+      { status: 409 }
+    );
+  }
+
+  if (round.deadline_at && Date.now() > new Date(round.deadline_at).getTime()) {
+    return NextResponse.json(
+      { error: `Round ${input.roundId} submission deadline has passed.` },
       { status: 409 }
     );
   }

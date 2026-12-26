@@ -45,26 +45,33 @@ export default function RoundSubmissionPage({
   const {
     state,
     hydrated,
-    backendMode,
     currentTeam,
     getRemainingSeconds,
     submitMemeWithStorageAsync,
     pushToast,
   } = useDemoStore();
 
-  const team = currentTeam ?? state.teams[0];
+  useEffect(() => {
+    if (hydrated && !currentTeam && state.session.role === "guest") {
+      router.replace("/");
+    }
+  }, [hydrated, currentTeam, state.session.role, router]);
+
   const round = state.rounds[validRoundId];
   const timer = state.timers[validRoundId];
   const remaining = getRemainingSeconds(validRoundId);
 
   const existingSub = useMemo(
-    () => state.submissions.find((s) => s.teamId === team.id && s.roundId === validRoundId),
-    [state.submissions, team.id, validRoundId]
+    () =>
+      currentTeam
+        ? state.submissions.find((s) => s.teamId === currentTeam.id && s.roundId === validRoundId)
+        : undefined,
+    [state.submissions, currentTeam, validRoundId]
   );
 
   const [title, setTitle] = useState(existingSub?.title ?? "");
   const [caption, setCaption] = useState(existingSub?.caption ?? "");
-  const [previewUrl, setPreviewUrl] = useState<string | null>(existingSub?.imageUrl ?? null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(existingSub?.imageUrl || null);
   const [fileMeta, setFileMeta] = useState<{
     name: string;
     type: string;
@@ -95,7 +102,7 @@ export default function RoundSubmissionPage({
     if (existingSub && !previewUrl) {
       setTitle(existingSub.title);
       setCaption(existingSub.caption ?? "");
-      setPreviewUrl(existingSub.imageUrl);
+      setPreviewUrl(existingSub.imageUrl || null);
       setFileMeta({
         name: existingSub.fileName,
         type: existingSub.fileType,
@@ -103,10 +110,6 @@ export default function RoundSubmissionPage({
       });
     }
   }, [existingSub, previewUrl]);
-
-  const isLocked =
-    team.roundProgress[validRoundId] === "locked" && !existingSub;
-  const isClosed = !round.enabled || round.status !== "open";
 
   const processFile = useCallback(
     (file: File) => {
@@ -121,16 +124,16 @@ export default function RoundSubmissionPage({
       }
 
       setUploading(true);
-      setUploadProgress(12);
+      setUploadProgress(15);
       setSelectedFile(file);
       setCompressionNote(null);
 
       const reader = new FileReader();
       reader.onload = () => {
         const result = typeof reader.result === "string" ? reader.result : null;
-        let pct = 28;
+        let pct = 35;
         const interval = window.setInterval(() => {
-          pct += 24;
+          pct += 25;
           if (pct >= 100) {
             window.clearInterval(interval);
             setUploadProgress(100);
@@ -143,13 +146,13 @@ export default function RoundSubmissionPage({
             });
             pushToast({
               title: "Meme preview ready",
-              description: `${file.name} loaded in browser-local demo state.`,
+              description: `${file.name} loaded and ready for submission.`,
               tone: "gold",
             });
           } else {
             setUploadProgress(pct);
           }
-        }, 120);
+        }, 90);
       };
       reader.onerror = () => {
         setUploading(false);
@@ -160,6 +163,27 @@ export default function RoundSubmissionPage({
     [round.maxFileSizeMb, pushToast]
   );
 
+  if (!hydrated || !currentTeam) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="crystal-panel rounded-2xl px-8 py-6 text-center">
+          <Sparkles className="mx-auto mb-2 h-6 w-6 animate-pulse text-gold-400" />
+          <p className="font-display text-xs uppercase tracking-[0.26em] text-gold-200">
+            Loading Submission Studio...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const team = currentTeam;
+  const teamCodeDisplay = team.teamCode ?? team.id;
+
+  const isLocked = team.roundProgress[validRoundId] === "locked" && !existingSub;
+  const deadlineMs = round.deadlineIso ? new Date(round.deadlineIso).getTime() : NaN;
+  const isPastDeadline = !Number.isNaN(deadlineMs) && Date.now() > deadlineMs;
+  const isClosed = !round.enabled || round.status !== "open" || isPastDeadline;
+
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragActive(false);
@@ -169,6 +193,14 @@ export default function RoundSubmissionPage({
 
   const handleOpenConfirm = () => {
     setUploadError(null);
+    if (isClosed) {
+      setUploadError(
+        isPastDeadline
+          ? `Round ${validRoundId} submission deadline has passed.`
+          : `Round ${validRoundId} is currently closed.`
+      );
+      return;
+    }
     if (!previewUrl || !fileMeta) {
       setUploadError("Please upload your meme image before submitting.");
       return;
@@ -204,20 +236,17 @@ export default function RoundSubmissionPage({
     if (res.compression) {
       const origKb = Math.max(1, Math.round(res.compression.originalBytes / 1024));
       const nextKb = Math.max(1, Math.round(res.compression.compressedBytes / 1024));
-      setCompressionNote(`Optimized ${origKb} KB → ${nextKb} KB (${res.compression.mimeType.replace("image/", "").toUpperCase()})`);
+      setCompressionNote(
+        `Optimized ${origKb} KB → ${nextKb} KB (${res.compression.mimeType.replace("image/", "").toUpperCase()})`
+      );
     }
     setSubmittedCelebration(true);
     pushToast({
       title: `Round ${validRoundId} Submitted`,
-      description:
-        backendMode === "supabase"
-          ? `“${title.trim()}” stored securely in Supabase Storage.`
-          : `“${title.trim()}” recorded in local preview state.`,
+      description: `“${title.trim()}” saved securely.`,
       tone: "gold",
     });
   };
-
-  if (!hydrated) return null;
 
   return (
     <div className="relative min-h-screen overflow-x-clip pb-20">
@@ -267,8 +296,26 @@ export default function RoundSubmissionPage({
                 {round.code}
               </span>
               <StatusBadge
-                variant={isLocked ? "locked" : isClosed ? "closed" : existingSub ? "submitted" : "available"}
-                label={isLocked ? "Locked" : isClosed ? "Closed" : existingSub ? "Submitted" : "Open"}
+                variant={
+                  isLocked
+                    ? "locked"
+                    : isClosed
+                    ? "closed"
+                    : existingSub
+                    ? "submitted"
+                    : "available"
+                }
+                label={
+                  isLocked
+                    ? "Locked"
+                    : isPastDeadline
+                    ? "Deadline Passed"
+                    : isClosed
+                    ? "Closed"
+                    : existingSub
+                    ? "Submitted"
+                    : "Open"
+                }
               />
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-[0.08em] gold-gradient-text sm:text-4xl">
@@ -283,7 +330,7 @@ export default function RoundSubmissionPage({
                 Team
               </span>
               <span className="font-semibold text-gold-200">
-                {team.name} ({team.id})
+                {team.name} ({teamCodeDisplay})
               </span>
             </div>
             <span className="h-7 w-px bg-gold-500/20" />
@@ -292,7 +339,7 @@ export default function RoundSubmissionPage({
                 Deadline
               </span>
               <span className="font-medium text-purple-100">
-                {formatDateTime(round.deadlineIso)}
+                {round.deadlineIso ? formatDateTime(round.deadlineIso) : "To be announced"}
               </span>
             </div>
           </div>
@@ -343,9 +390,7 @@ export default function RoundSubmissionPage({
                   “{title}” has been recorded for {round.title}.
                 </p>
                 <p className="mt-2 text-xs uppercase tracking-[0.2em] text-purple-300">
-                  {backendMode === "supabase"
-                    ? "Saved securely in private Supabase Storage"
-                    : "Stored locally in preview state · connect Supabase for cloud storage"}
+                  Saved securely in private event storage
                   {compressionNote ? ` · ${compressionNote}` : ""}
                 </p>
                 {previewUrl && (
@@ -354,13 +399,15 @@ export default function RoundSubmissionPage({
                   </div>
                 )}
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSubmittedCelebration(false)}
-                    className="crystal-btn-glass h-11 px-6 text-xs uppercase tracking-[0.18em]"
-                  >
-                    Edit Submission
-                  </button>
+                  {!isClosed && (
+                    <button
+                      type="button"
+                      onClick={() => setSubmittedCelebration(false)}
+                      className="crystal-btn-glass h-11 px-6 text-xs uppercase tracking-[0.18em]"
+                    >
+                      Edit Submission
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => router.push("/dashboard")}
@@ -412,14 +459,16 @@ export default function RoundSubmissionPage({
                           <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-300">
                             Exhibition Preview
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px] uppercase tracking-[0.14em]"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            <span>Replace Image</span>
-                          </button>
+                          {!isClosed && (
+                            <button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px] uppercase tracking-[0.14em]"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              <span>Replace Image</span>
+                            </button>
+                          )}
                         </div>
                         <div className="overflow-hidden rounded-2xl border border-gold-500/40 bg-charcoal-950/75 shadow-[0_24px_50px_-18px_rgba(22,20,25,0.9)]">
                           <img
@@ -443,8 +492,9 @@ export default function RoundSubmissionPage({
                     ) : (
                       <button
                         type="button"
+                        disabled={isClosed}
                         onClick={() => fileInputRef.current?.click()}
-                        className="relative z-10 flex w-full flex-col items-center justify-center rounded-2xl py-16 text-center transition-transform hover:scale-[1.01]"
+                        className="relative z-10 flex w-full flex-col items-center justify-center rounded-2xl py-16 text-center transition-transform hover:scale-[1.01] disabled:opacity-60"
                       >
                         <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-gold-500/45 bg-purple-900/55 text-gold-300 shadow-[0_0_32px_-8px_rgba(243,191,76,0.45)]">
                           {uploading ? (
@@ -470,7 +520,7 @@ export default function RoundSubmissionPage({
                     {uploading && (
                       <div className="relative z-10 mt-5">
                         <div className="mb-1.5 flex justify-between text-[11px] uppercase tracking-[0.18em] text-gold-300">
-                          <span>Refracting Local Preview...</span>
+                          <span>Preparing Image...</span>
                           <span>{uploadProgress}%</span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-charcoal-950/75">
@@ -499,9 +549,9 @@ export default function RoundSubmissionPage({
                       {round.instructions}
                     </p>
                     <p className="mt-4 border-t border-gold-500/15 pt-3 text-[11px] text-purple-300">
-                      Storage Notice: Uploads are currently retained only in browser-local
-                      demonstration state. The upload service interface is ready for cloud object
-                      storage integration in the next phase.
+                      Submissions are encrypted in transit and stored privately for your team and
+                      the authorized jury. Large images are automatically optimized to WebP before
+                      upload.
                     </p>
                   </div>
                 </div>
@@ -560,6 +610,8 @@ export default function RoundSubmissionPage({
                         <span>
                           {submittingFinal
                             ? "Compressing & Uploading..."
+                            : isPastDeadline
+                            ? "Deadline Passed"
                             : isClosed
                             ? "Round Closed by Admin"
                             : existingSub
@@ -587,7 +639,7 @@ export default function RoundSubmissionPage({
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleFinalSubmit}
         title={`Confirm Round ${validRoundId} Submission`}
-        description={`You are submitting “${title.trim()}” on behalf of ${team.name} (${team.id}). You may preview and update this entry in the frontend demo until the round closes.`}
+        description={`You are submitting “${title.trim()}” on behalf of ${team.name} (${teamCodeDisplay}). You may update this entry until the round closes or its deadline passes.`}
         confirmLabel="Confirm & Submit"
       />
     </div>

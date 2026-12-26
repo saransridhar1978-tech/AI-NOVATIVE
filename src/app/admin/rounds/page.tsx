@@ -45,8 +45,11 @@ export default function RoundManagementPage() {
 
   const openDeadline = (roundId: RoundId) => {
     const iso = state.rounds[roundId].deadlineIso;
-    const localVal = new Date(iso).toISOString().slice(0, 16);
-    setDeadlineDraft(localVal);
+    const parsed = iso ? new Date(iso) : new Date(Date.now() + 2 * 3_600_000);
+    const safeDate = Number.isNaN(parsed.getTime())
+      ? new Date(Date.now() + 2 * 3_600_000)
+      : parsed;
+    setDeadlineDraft(safeDate.toISOString().slice(0, 16));
     setEditDeadlineRound(roundId);
   };
 
@@ -380,7 +383,7 @@ export default function RoundManagementPage() {
                   <div>
                     <p className="font-semibold text-purple-100">{team.name}</p>
                     <p className="text-[11px] text-purple-300">
-                      {team.id} · Status: {team.roundProgress[rejectModalRound]}
+                      {team.teamCode ?? team.id} · Status: {team.roundProgress[rejectModalRound]}
                     </p>
                   </div>
                   <button

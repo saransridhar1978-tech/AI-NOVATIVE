@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pause, Play, Radio, RotateCcw, Square, Timer } from "lucide-react";
 import { useDemoStore } from "@/context/DemoStoreContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -19,10 +19,18 @@ export default function TimerManagementPage() {
   } = useDemoStore();
 
   const [draftMinutes, setDraftMinutes] = useState<Record<RoundId, string>>({
-    1: "45",
-    2: "60",
-    3: "90",
+    1: "60",
+    2: "30",
+    3: "30",
   });
+
+  useEffect(() => {
+    setDraftMinutes({
+      1: String(Math.max(1, Math.round(state.timers[1].durationSeconds / 60))),
+      2: String(Math.max(1, Math.round(state.timers[2].durationSeconds / 60))),
+      3: String(Math.max(1, Math.round(state.timers[3].durationSeconds / 60))),
+    });
+  }, [state.timers]);
 
   if (!hydrated) return null;
 
@@ -36,8 +44,8 @@ export default function TimerManagementPage() {
           Timer Management
         </h1>
         <p className="mt-1 text-sm text-purple-200/85">
-          Starting, pausing, or resetting a timer here instantly updates the monumental Participant
-          Dashboard countdown across tabs (browser-local demo sync ready for server timestamps).
+          Starting, pausing, or resetting a timer here instantly updates the Participant Dashboard
+          countdown across all connected screens in real time.
         </p>
       </div>
 

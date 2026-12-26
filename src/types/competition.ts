@@ -20,7 +20,7 @@ export type TeamRoundProgressStatus =
   | "winner";
 
 export interface Team {
-  id: string; // UUID in Supabase mode, or "AUR-101" in preview mode
+  id: string; // UUID in Supabase mode
   teamCode?: string; // Display code e.g. "AIN-101"
   userId?: string; // Supabase auth.users.id
   name: string;

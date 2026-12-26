@@ -12,7 +12,7 @@ import type { AdminAccount } from "@/types/competition";
 
 export default function AdminManagementPage() {
   const router = useRouter();
-  const { state, backendMode, currentAdmin, changeAdminOwnPasswordAsync, logoutAsync } =
+  const { state, currentAdmin, changeAdminOwnPasswordAsync, logoutAsync } =
     useDemoStore();
   const [inspectAdmin, setInspectAdmin] = useState<AdminAccount | null>(null);
   const [activityAdmin, setActivityAdmin] = useState<AdminAccount | null>(null);
@@ -189,8 +189,8 @@ export default function AdminManagementPage() {
             <div className="flex items-center gap-3 rounded-2xl border border-gold-500/24 bg-purple-900/35 p-4">
               <ShieldCheck className="h-6 w-6 text-gold-300" />
               <p className="text-xs leading-relaxed">
-                Each administrator maintains an independent password after the mandatory first-login
-                rotation once backend authentication is connected.
+                Each administrator maintains an independent password after their mandatory
+                first-login credential rotation.
               </p>
             </div>
             <div className="space-y-2 text-xs">
@@ -205,23 +205,19 @@ export default function AdminManagementPage() {
                 <span className="text-purple-300">Password Updated:</span>{" "}
                 {inspectAdmin.passwordUpdatedAt
                   ? formatDateTime(inspectAdmin.passwordUpdatedAt)
-                  : "Awaiting first backend password change"}
+                  : "Pending first-login password change"}
               </p>
             </div>
           </div>
         )}
       </CrystalModal>
 
-      {/* Change Own Password Modal (Mock UI only — never persists plaintext password) */}
+      {/* Change Own Password Modal */}
       <CrystalModal
         open={Boolean(passwordAdmin)}
         onClose={() => setPasswordAdmin(null)}
         title={passwordAdmin ? `Change Password — ${passwordAdmin.displayName}` : ""}
-        subtitle={
-          backendMode === "supabase"
-            ? "Updates your independent Supabase Auth password securely"
-            : "Preview simulation · connect Supabase to rotate real credentials"
-        }
+        subtitle="Updates your independent administrator password securely"
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handlePasswordChangeSubmit} className="space-y-4">
@@ -255,7 +251,7 @@ export default function AdminManagementPage() {
             type="submit"
             className="crystal-btn-gold h-11 w-full text-xs uppercase tracking-[0.2em]"
           >
-            Simulate Password Update
+            Update Password
           </button>
         </form>
       </CrystalModal>

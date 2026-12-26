@@ -14,7 +14,7 @@ interface AdminLoginModalProps {
 
 export function AdminLoginModal({ open, onClose }: AdminLoginModalProps) {
   const router = useRouter();
-  const { backendMode, loginAdminAsync } = useDemoStore();
+  const { loginAdminAsync } = useDemoStore();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,11 +49,7 @@ export function AdminLoginModal({ open, onClose }: AdminLoginModalProps) {
       open={open}
       onClose={onClose}
       title="Curator Access"
-      subtitle={
-        backendMode === "supabase"
-          ? "Restricted administrator portal · Supabase Auth"
-          : "Restricted administrator portal · Local preview mode"
-      }
+      subtitle="Restricted administrator portal"
       maxWidthClass="max-w-md"
     >
       <div className="mb-5 flex items-center gap-3 rounded-2xl border border-gold-500/25 bg-purple-900/35 p-3.5">
@@ -61,11 +57,8 @@ export function AdminLoginModal({ open, onClose }: AdminLoginModalProps) {
           <Shield className="h-5 w-5" />
         </div>
         <p className="text-xs leading-relaxed text-purple-200">
-          Authorized accounts: <span className="text-gold-300">saran</span>,{" "}
-          <span className="text-gold-300">anusha</span>,{" "}
-          <span className="text-gold-300">varshika</span>. Backend credential verification and
-          mandatory first-login password rotation will be connected in the next stage. Enter any
-          non-empty demo password to preview.
+          Authorized competition curators only. Enter your administrator credentials to access
+          competition controls.
         </p>
       </div>
 
@@ -98,7 +91,7 @@ export function AdminLoginModal({ open, onClose }: AdminLoginModalProps) {
           className="crystal-btn-gold h-12 w-full text-sm uppercase tracking-[0.2em]"
         >
           <Lock className="h-4 w-4" />
-          <span>{submitting ? "Verifying Demo Session..." : "Login"}</span>
+          <span>{submitting ? "Verifying..." : "Login"}</span>
         </button>
       </form>
     </CrystalModal>

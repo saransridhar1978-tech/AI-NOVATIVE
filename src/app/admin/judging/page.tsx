@@ -75,7 +75,7 @@ function JudgingStudioContent() {
       roundId: activeSub.roundId,
       ...scores,
       comments,
-      scoredBy: currentAdmin?.username ?? "saran",
+      scoredBy: currentAdmin?.username ?? "admin",
     });
   };
 
@@ -169,7 +169,7 @@ function JudgingStudioContent() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-500/18 px-6 py-4">
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-300">
-                Round {activeSub.roundId} · {activeSub.teamId}
+                Round {activeSub.roundId} · {activeTeam?.teamCode ?? activeSub.teamId}
               </span>
               <h2 className="font-serif text-2xl font-semibold text-purple-100">
                 {activeSub.title}
@@ -178,11 +178,17 @@ function JudgingStudioContent() {
             <StatusBadge variant={activeSub.status} />
           </div>
           <div className="flex flex-1 items-center justify-center bg-charcoal-950/75 p-5">
-            <img
-              src={activeSub.imageUrl}
-              alt={activeSub.title}
-              className="max-h-[480px] w-full rounded-2xl border border-gold-500/25 object-contain shadow-2xl"
-            />
+            {activeSub.imageUrl ? (
+              <img
+                src={activeSub.imageUrl}
+                alt={activeSub.title}
+                className="max-h-[480px] w-full rounded-2xl border border-gold-500/25 object-contain shadow-2xl"
+              />
+            ) : (
+              <div className="flex h-64 items-center justify-center text-xs text-purple-300">
+                Preview unavailable
+              </div>
+            )}
           </div>
           <div className="border-t border-gold-500/18 px-6 py-4 text-xs text-purple-200">
             <p className="font-semibold text-gold-200">

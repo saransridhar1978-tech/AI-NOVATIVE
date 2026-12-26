@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -9,7 +9,7 @@ import {
   Building2,
   Crown,
   LogOut,
-  SlidersHorizontal,
+  Shield,
   Sparkles,
   Trophy,
   User,
@@ -22,7 +22,7 @@ import { RoundCrystalCard } from "@/components/dashboard/RoundCrystalCard";
 import { CrystalModal } from "@/components/ui/CrystalModal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { cn, computeLeaderboard, formatDateTime } from "@/lib/utils";
-import type { ParticipantRoundState, RoundId, TimerStatus } from "@/types/competition";
+import type { ParticipantRoundState, RoundId } from "@/types/competition";
 
 const CrystalBackdrop = dynamic(
   () => import("@/components/three/CrystalBackdrop").then((m) => m.CrystalBackdrop),
@@ -38,27 +38,78 @@ export default function ParticipantDashboardPage() {
     getRemainingSeconds,
     logoutAsync,
     markUnlockSeen,
-    shortlistTeamForNextRound,
-    setTimerStatus,
     setActiveBroadcastRound,
     pushToast,
   } = useDemoStore();
 
   const [profileOpen, setProfileOpen] = useState(false);
-  const [demoControlsOpen, setDemoControlsOpen] = useState(false);
 
-  // Gracefully display the default demo team AUR-101 if someone opens /dashboard directly
-  const activeTeam = currentTeam ?? state.teams[0];
-  const isGuestPreview = !currentTeam;
+  // Redirect unauthenticated guests to Participant Login cleanly
+  useEffect(() => {
+    if (hydrated && !currentTeam && state.session.role === "guest") {
+      router.replace("/");
+    }
+  }, [hydrated, currentTeam, state.session.role, router]);
 
   const activeRoundId = state.settings.activeBroadcastRound;
   const activeTimer = state.timers[activeRoundId];
   const remaining = getRemainingSeconds(activeRoundId);
 
   const teamSubmissions = useMemo(
-    () => state.submissions.filter((s) => s.teamId === activeTeam.id),
-    [state.submissions, activeTeam.id]
+    () => (currentTeam ? state.submissions.filter((s) => s.teamId === currentTeam.id) : []),
+    [state.submissions, currentTeam]
   );
+
+  const leaderboard = useMemo(
+    () => computeLeaderboard(state.teams, state.scores, state.settings.winnerTeamId),
+    [state.teams, state.scores, state.settings.winnerTeamId]
+  );
+
+  if (!hydrated || (!currentTeam && state.session.role === "guest")) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="crystal-panel rounded-2xl px-8 py-6 text-center">
+          <Sparkles className="mx-auto mb-2 h-6 w-6 animate-pulse text-gold-400" />
+          <p className="font-display text-xs uppercase tracking-[0.26em] text-gold-200">
+            Loading Competition Portal...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentTeam && state.session.role === "admin") {
+    return (
+      <div className="relative flex min-h-screen items-center justify-center px-4">
+        <CrystalBackdrop
+          enabled={state.settings.particlesEnabled}
+          reducedMotion={state.settings.reducedMotion}
+          variant="dashboard"
+        />
+        <div className="crystal-panel-strong relative z-10 max-w-md rounded-3xl p-8 text-center">
+          <Shield className="mx-auto mb-4 h-10 w-10 text-gold-300" />
+          <h1 className="font-display text-xl font-semibold text-gold-200">
+            Administrator Session Active
+          </h1>
+          <p className="mt-2 text-sm text-purple-200">
+            You are currently signed in to the Curator Admin Portal. Participant dashboards display
+            individual team workspaces when signed in with a team account.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            <Link
+              href="/admin"
+              className="crystal-btn-gold h-11 px-6 text-xs uppercase tracking-[0.18em]"
+            >
+              Return to Admin Portal
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const activeTeam = currentTeam!;
+  const teamCodeDisplay = activeTeam.teamCode ?? activeTeam.id;
 
   const getTeamScoreForRound = (roundId: RoundId): number | null => {
     const sub = teamSubmissions.find((s) => s.roundId === roundId);
@@ -80,11 +131,6 @@ export default function ParticipantDashboardPage() {
     return "locked";
   };
 
-  const leaderboard = useMemo(
-    () => computeLeaderboard(state.teams, state.scores, state.settings.winnerTeamId),
-    [state.teams, state.scores, state.settings.winnerTeamId]
-  );
-
   const handleLogout = () => {
     void logoutAsync().then(() => router.push("/"));
   };
@@ -101,19 +147,6 @@ export default function ParticipantDashboardPage() {
       tone: "gold",
     });
   };
-
-  if (!hydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="crystal-panel rounded-2xl px-8 py-6 text-center">
-          <Sparkles className="mx-auto mb-2 h-6 w-6 animate-pulse text-gold-400" />
-          <p className="font-display text-xs uppercase tracking-[0.26em] text-gold-200">
-            Preparing Crystal Atelier...
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="relative min-h-screen overflow-x-clip pb-20">
@@ -136,7 +169,7 @@ export default function ParticipantDashboardPage() {
               <span className="text-[10px] uppercase tracking-[0.2em] text-purple-300">Team</span>
               <span className="font-semibold text-gold-200">{activeTeam.name}</span>
               <span className="rounded-md border border-gold-500/35 bg-charcoal-950/70 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-gold-300">
-                {activeTeam.id}
+                {teamCodeDisplay}
               </span>
             </div>
             <span className="h-3.5 w-px bg-gold-500/25" />
@@ -185,11 +218,9 @@ export default function ParticipantDashboardPage() {
                 <Sparkles className="h-3 w-3" />
                 <span>Participant Portal</span>
               </span>
-              {isGuestPreview && (
-                <span className="rounded-full border border-dashed border-gold-500/45 bg-charcoal-950/60 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-purple-200">
-                  Previewing {activeTeam.id}
-                </span>
-              )}
+              <span className="rounded-full border border-gold-500/25 bg-charcoal-950/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-200">
+                {teamSubmissions.length} / 3 Rounds Submitted
+              </span>
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-[0.06em] gold-gradient-text sm:text-4xl">
               Welcome, {activeTeam.name}
@@ -203,7 +234,7 @@ export default function ParticipantDashboardPage() {
           <div className="crystal-panel grid grid-cols-2 gap-3 rounded-2xl p-4 text-xs lg:hidden">
             <div>
               <p className="text-[10px] uppercase tracking-[0.18em] text-purple-300">Team ID</p>
-              <p className="mt-0.5 font-semibold text-gold-300">{activeTeam.id}</p>
+              <p className="mt-0.5 font-semibold text-gold-300">{teamCodeDisplay}</p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-[0.18em] text-purple-300">Leader</p>
@@ -335,79 +366,87 @@ export default function ParticipantDashboardPage() {
                       variant="winner"
                       label={`Champion: ${
                         state.teams.find((t) => t.id === state.settings.winnerTeamId)?.name ??
-                        state.settings.winnerTeamId
+                        "Winner Announced"
                       }`}
                     />
                   )}
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-gold-500/20 text-[10px] uppercase tracking-[0.2em] text-purple-300">
-                        <th className="py-3 pr-4">Rank</th>
-                        <th className="py-3 pr-4">Team</th>
-                        <th className="py-3 pr-4">R1</th>
-                        <th className="py-3 pr-4">R2</th>
-                        <th className="py-3 pr-4">R3</th>
-                        <th className="py-3 pr-4">Total</th>
-                        <th className="py-3">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leaderboard.slice(0, 6).map((row) => (
-                        <tr
-                          key={row.team.id}
-                          className={cn(
-                            "border-b border-gold-500/10 last:border-0",
-                            row.team.id === activeTeam.id && "bg-gold-500/8",
-                            row.rank === 1 && "bg-gold-500/12"
-                          )}
-                        >
-                          <td className="py-3.5 pr-4 font-display font-semibold text-gold-300">
-                            {row.rank === 1 ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Crown className="h-4 w-4" /> 1
-                              </span>
-                            ) : (
-                              `#${row.rank}`
-                            )}
-                          </td>
-                          <td className="py-3.5 pr-4">
-                            <p className="font-semibold text-purple-100">{row.team.name}</p>
-                            <p className="text-[11px] text-purple-300">{row.team.id}</p>
-                          </td>
-                          <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
-                            {row.round1Score ?? "—"}
-                          </td>
-                          <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
-                            {row.round2Score ?? "—"}
-                          </td>
-                          <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
-                            {row.round3Score ?? "—"}
-                          </td>
-                          <td className="py-3.5 pr-4 font-display font-semibold tabular-nums-gold text-gold-200">
-                            {row.totalScore}
-                          </td>
-                          <td className="py-3.5">
-                            <StatusBadge
-                              variant={
-                                row.finalStatus === "Winner"
-                                  ? "winner"
-                                  : row.finalStatus === "Finalist"
-                                  ? "finalist"
-                                  : row.finalStatus === "Shortlisted"
-                                  ? "shortlisted"
-                                  : "active"
-                              }
-                              label={row.finalStatus}
-                            />
-                          </td>
+                {leaderboard.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-purple-300">
+                    Official scores will appear here once judging is complete.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-gold-500/20 text-[10px] uppercase tracking-[0.2em] text-purple-300">
+                          <th className="py-3 pr-4">Rank</th>
+                          <th className="py-3 pr-4">Team</th>
+                          <th className="py-3 pr-4">R1</th>
+                          <th className="py-3 pr-4">R2</th>
+                          <th className="py-3 pr-4">R3</th>
+                          <th className="py-3 pr-4">Total</th>
+                          <th className="py-3">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {leaderboard.slice(0, 10).map((row) => (
+                          <tr
+                            key={row.team.id}
+                            className={cn(
+                              "border-b border-gold-500/10 last:border-0",
+                              row.team.id === activeTeam.id && "bg-gold-500/8",
+                              row.rank === 1 && "bg-gold-500/12"
+                            )}
+                          >
+                            <td className="py-3.5 pr-4 font-display font-semibold text-gold-300">
+                              {row.rank === 1 ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Crown className="h-4 w-4" /> 1
+                                </span>
+                              ) : (
+                                `#${row.rank}`
+                              )}
+                            </td>
+                            <td className="py-3.5 pr-4">
+                              <p className="font-semibold text-purple-100">{row.team.name}</p>
+                              <p className="text-[11px] text-purple-300">
+                                {row.team.teamCode ?? row.team.id}
+                              </p>
+                            </td>
+                            <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
+                              {row.round1Score ?? "—"}
+                            </td>
+                            <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
+                              {row.round2Score ?? "—"}
+                            </td>
+                            <td className="py-3.5 pr-4 tabular-nums-gold text-purple-200">
+                              {row.round3Score ?? "—"}
+                            </td>
+                            <td className="py-3.5 pr-4 font-display font-semibold tabular-nums-gold text-gold-200">
+                              {row.totalScore}
+                            </td>
+                            <td className="py-3.5">
+                              <StatusBadge
+                                variant={
+                                  row.finalStatus === "Winner"
+                                    ? "winner"
+                                    : row.finalStatus === "Finalist"
+                                    ? "finalist"
+                                    : row.finalStatus === "Shortlisted"
+                                    ? "shortlisted"
+                                    : "active"
+                                }
+                                label={row.finalStatus}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </motion.section>
           )}
@@ -421,7 +460,7 @@ export default function ParticipantDashboardPage() {
                 Your Submission Atelier
               </h2>
               <p className="mt-0.5 text-xs text-purple-300">
-                Recorded meme entries for {activeTeam.name} ({activeTeam.id})
+                Recorded meme entries for {activeTeam.name} ({teamCodeDisplay})
               </p>
             </div>
             <span className="rounded-full border border-gold-500/25 bg-purple-900/40 px-3 py-1 text-xs text-gold-300">
@@ -446,13 +485,19 @@ export default function ParticipantDashboardPage() {
                   className="crystal-panel group cursor-pointer overflow-hidden rounded-2xl transition-all hover:border-gold-400/60"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-charcoal-950">
-                    <img
-                      src={sub.imageUrl}
-                      alt={sub.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+                    {sub.imageUrl ? (
+                      <img
+                        src={sub.imageUrl}
+                        alt={sub.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-purple-300">
+                        Preview unavailable
+                      </div>
+                    )}
                     <div className="absolute left-3 top-3">
                       <StatusBadge variant={sub.status} />
                     </div>
@@ -475,88 +520,12 @@ export default function ParticipantDashboardPage() {
         </section>
       </main>
 
-      {/* Discreet Floating Demo Controls Switcher */}
-      <div className="fixed bottom-5 left-5 z-40">
-        <AnimatePresence>
-          {demoControlsOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.94 }}
-              className="crystal-panel-strong mb-2.5 w-72 rounded-2xl p-4 text-xs"
-            >
-              <p className="mb-2 font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-300">
-                Frontend Demo Controls
-              </p>
-              <p className="mb-3 text-[11px] leading-relaxed text-purple-200/85">
-                Preview timer visuals and trigger the cinematic round unlock animation locally.
-              </p>
-
-              <p className="mb-1.5 text-[10px] uppercase tracking-[0.18em] text-purple-300">
-                Round {activeRoundId} Timer State
-              </p>
-              <div className="mb-3 grid grid-cols-2 gap-1.5">
-                {(["waiting", "running", "paused", "completed"] as TimerStatus[]).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setTimerStatus(activeRoundId, st)}
-                    className={cn(
-                      "rounded-lg border px-2.5 py-1.5 capitalize transition-colors",
-                      activeTimer.status === st
-                        ? "border-gold-400/70 bg-gold-500/20 text-gold-200"
-                        : "border-gold-500/20 bg-charcoal-950/60 text-purple-200 hover:border-gold-400/45"
-                    )}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-
-              <p className="mb-1.5 text-[10px] uppercase tracking-[0.18em] text-purple-300">
-                Simulate Shortlist Unlock
-              </p>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    shortlistTeamForNextRound(activeTeam.id, 1);
-                    setDemoControlsOpen(false);
-                  }}
-                  className="crystal-btn-glass h-8 w-full rounded-lg text-[11px]"
-                >
-                  Unlock Round 2 Animation
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    shortlistTeamForNextRound(activeTeam.id, 2);
-                    setDemoControlsOpen(false);
-                  }}
-                  className="crystal-btn-glass h-8 w-full rounded-lg text-[11px]"
-                >
-                  Unlock Round 3 Animation
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <button
-          type="button"
-          onClick={() => setDemoControlsOpen((o) => !o)}
-          className="crystal-btn-glass h-10 rounded-full px-4 text-[11px] uppercase tracking-[0.18em] text-gold-200"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          <span>Demo Controls</span>
-        </button>
-      </div>
-
       {/* Team Profile Slide-over Drawer */}
       <CrystalModal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
         title={activeTeam.name}
-        subtitle={`Team ID: ${activeTeam.id} · ${activeTeam.college}`}
+        subtitle={`Team ID: ${teamCodeDisplay} · ${activeTeam.college}`}
         variant="drawer"
       >
         <div className="space-y-6">

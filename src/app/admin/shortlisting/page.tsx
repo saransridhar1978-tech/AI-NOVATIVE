@@ -82,7 +82,7 @@ export default function ShortlistingPage() {
               className="crystal-panel flex flex-col gap-4 overflow-hidden rounded-3xl p-5 sm:flex-row"
             >
               <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-2xl border border-gold-500/25 bg-charcoal-950 sm:h-auto sm:w-44">
-                {sub ? (
+                {sub && sub.imageUrl ? (
                   <img
                     src={sub.imageUrl}
                     alt={sub.title}
@@ -92,7 +92,7 @@ export default function ShortlistingPage() {
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center p-4 text-center text-[11px] text-purple-300">
-                    No upload recorded
+                    {sub ? "Preview unavailable" : "No upload recorded"}
                   </div>
                 )}
                 {score !== null && (
@@ -110,7 +110,7 @@ export default function ShortlistingPage() {
                         {team.name}
                       </h2>
                       <p className="text-[11px] text-purple-300">
-                        {team.id} · {team.college}
+                        {team.teamCode ?? team.id} · {team.college}
                       </p>
                     </div>
                     <StatusBadge

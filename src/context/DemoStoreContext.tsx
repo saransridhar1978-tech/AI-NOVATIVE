@@ -694,7 +694,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       if (!matched) {
         return {
           ok: false,
-          error: "No team found with that email in preview data. Try gilded.irony@college.edu or register.",
+          error: "No team found with that email address. Please register your team first.",
         };
       }
       if (matched.registrationStatus === "disabled") {
@@ -712,7 +712,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           "auth",
           matched.name,
           "participant",
-          `Team ${matched.id} signed into the Participant Portal (preview mode).`,
+          `Team ${matched.teamCode ?? matched.id} signed into the Participant Portal.`,
           { teamId: matched.id }
         ),
       }));
@@ -820,6 +820,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         ok: true,
         team: {
           id: String(data.team.team_code),
+          teamCode: String(data.team.team_code),
           name: String(data.team.name),
           leaderName: String(data.team.leader_name),
           member2Name: String(data.team.member_2_name),
@@ -845,7 +846,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       if (!matched) {
         return {
           ok: false,
-          error: "Unrecognized administrator username. Authorized accounts: saran, anusha, varshika.",
+          error: "Unrecognized administrator username.",
         };
       }
       const nowIso = new Date().toISOString();
@@ -860,12 +861,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           "auth",
           matched.displayName,
           "admin",
-          `${matched.displayName} (@${matched.username}) entered the Admin Portal (preview mode).`
+          `${matched.displayName} (@${matched.username}) entered the Admin Portal.`
         ),
       }));
       pushToast({
         title: `Welcome, ${matched.displayName}`,
-        description: "Admin Portal ready (preview mode).",
+        description: "Admin Portal ready.",
         tone: "gold",
       });
       return { ok: true, admin: matched };
@@ -911,12 +912,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           "admin",
           username,
           "admin",
-          `Updated independent password status for @${username} (preview mode).`
+          `Updated independent password status for @${username}.`
         ),
       }));
       pushToast({
         title: "Password status updated",
-        description: `Independent credential change simulated for @${username}.`,
+        description: `Credential update recorded for @${username}.`,
         tone: "gold",
       });
     },
@@ -1770,7 +1771,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       submissions: prev.submissions.filter((s) => !s.imageUrl.startsWith("data:")),
     }));
-    pushToast({ title: "Local demo uploads cleared", tone: "purple" });
+    pushToast({ title: "Local uploads cleared", tone: "purple" });
   }, [pushToast]);
 
   const resetDemoData = useCallback(() => {
@@ -1779,7 +1780,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(DEMO_STORAGE_KEY);
     }
-    pushToast({ title: "Demo state restored", tone: "gold" });
+    pushToast({ title: "State reset", tone: "gold" });
   }, [pushToast]);
 
   const value = useMemo<DemoStoreContextValue>(

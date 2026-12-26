@@ -30,6 +30,7 @@ export default function TeamManagementPage() {
       if (!q) return true;
       return (
         t.id.toLowerCase().includes(q) ||
+        (t.teamCode?.toLowerCase().includes(q) ?? false) ||
         t.name.toLowerCase().includes(q) ||
         t.college.toLowerCase().includes(q) ||
         t.leaderName.toLowerCase().includes(q) ||
@@ -122,31 +123,6 @@ export default function TeamManagementPage() {
             </option>
           </select>
         </div>
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between gap-3 border-t border-gold-500/18 px-5 py-3 text-xs">
-            <span className="text-purple-300">
-              Page {safePage} of {totalPages} ({filteredTeams.length} teams)
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Responsive Table */}
@@ -174,7 +150,9 @@ export default function TeamManagementPage() {
                 >
                   <td className="px-5 py-4">
                     <p className="font-display text-sm font-semibold text-gold-200">{team.name}</p>
-                    <p className="mt-0.5 text-[11px] tracking-wider text-purple-300">{team.id}</p>
+                    <p className="mt-0.5 text-[11px] tracking-wider text-purple-300">
+                      {team.teamCode ?? team.id}
+                    </p>
                   </td>
                   <td className="px-4 py-4 text-purple-100">{team.leaderName}</td>
                   <td className="px-4 py-4 text-purple-200">{team.member2Name}</td>
@@ -285,7 +263,9 @@ export default function TeamManagementPage() {
         open={Boolean(activeDetail)}
         onClose={() => setSelectedTeam(null)}
         title={activeDetail?.name}
-        subtitle={activeDetail ? `${activeDetail.id} · ${activeDetail.college}` : undefined}
+        subtitle={
+          activeDetail ? `${activeDetail.teamCode ?? activeDetail.id} · ${activeDetail.college}` : undefined
+        }
         variant="drawer"
       >
         {activeDetail && (

@@ -49,7 +49,7 @@ const NAV_ITEMS = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { state, backendMode, currentAdmin, getRemainingSeconds, logoutAsync } = useDemoStore();
+  const { state, currentAdmin, getRemainingSeconds, logoutAsync } = useDemoStore();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Do not wrap the standalone /admin/login page in the sidebar shell
@@ -57,7 +57,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  const activeCurator = currentAdmin ?? state.admins[0];
+  const activeCurator = currentAdmin;
   const broadcastRound = state.settings.activeBroadcastRound;
   const broadcastTimer = state.timers[broadcastRound];
   const liveRemaining = formatHMS(getRemainingSeconds(broadcastRound));
@@ -207,18 +207,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Link>
             <div className="flex items-center gap-2.5 rounded-xl border border-gold-500/28 bg-purple-900/40 px-3 py-1.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-gold-400/35 to-purple-700/55 font-display text-xs font-semibold text-gold-200">
-                {activeCurator.displayName[0]}
+                {activeCurator?.displayName[0] ?? "A"}
               </div>
               <div className="hidden leading-tight sm:block">
-                <p className="text-xs font-semibold text-gold-200">{activeCurator.displayName}</p>
-                <p className="text-[10px] text-purple-300">@{activeCurator.username}</p>
+                <p className="text-xs font-semibold text-gold-200">
+                  {activeCurator?.displayName ?? "Curator"}
+                </p>
+                <p className="text-[10px] text-purple-300">
+                  {activeCurator ? `@${activeCurator.username}` : "Verifying..."}
+                </p>
               </div>
             </div>
           </div>
         </header>
 
         <main className="flex-1 px-4 py-7 sm:px-6 lg:px-8">
-          {backendMode === "supabase" && currentAdmin?.mustChangePassword && pathname !== "/admin/admins" && (
+          {currentAdmin?.mustChangePassword && pathname !== "/admin/admins" && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-400/55 bg-gold-500/12 px-5 py-3 text-xs">
               <span className="text-gold-200">
                 Security Notice: Please rotate your initial administrator password to an

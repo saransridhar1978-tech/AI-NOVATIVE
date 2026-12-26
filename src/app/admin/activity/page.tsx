@@ -32,10 +32,11 @@ export default function ParticipantActivityPage() {
       return (
         act.message.toLowerCase().includes(q) ||
         act.actor.toLowerCase().includes(q) ||
-        (act.teamId?.toLowerCase().includes(q) ?? false)
+        (act.teamId?.toLowerCase().includes(q) ?? false) ||
+        ((state.teams.find((t) => t.id === act.teamId)?.teamCode?.toLowerCase().includes(q)) ?? false)
       );
     });
-  }, [state.activities, category, query]);
+  }, [state.activities, state.teams, category, query]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -100,7 +101,11 @@ export default function ParticipantActivityPage() {
                       {act.category}
                     </span>
                     <span className="text-purple-300">{act.actor}</span>
-                    {act.teamId && <span className="text-purple-300">· {act.teamId}</span>}
+                    {act.teamId && (
+                      <span className="text-purple-300">
+                        · {state.teams.find((t) => t.id === act.teamId)?.teamCode ?? act.teamId}
+                      </span>
+                    )}
                     {act.roundId && <span className="text-gold-300/80">· Round {act.roundId}</span>}
                   </div>
                 </div>

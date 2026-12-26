@@ -16,10 +16,11 @@ const CrystalBackdrop = dynamic(
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const { state, backendMode, loginAdminAsync } = useDemoStore();
+  const { state, loginAdminAsync } = useDemoStore();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +29,9 @@ export default function AdminLoginPage() {
       setError("Please enter username and password.");
       return;
     }
+    setSubmitting(true);
     const res = await loginAdminAsync(username, password);
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? "Unable to sign in.");
       return;
@@ -63,16 +66,12 @@ export default function AdminLoginPage() {
                 <h1 className="font-serif text-2xl font-semibold gold-static-text">
                   Curator Access
                 </h1>
-                <p className="text-xs text-purple-300">
-                  Admin Portal · {backendMode === "supabase" ? "Live Supabase Auth" : "Preview Mode"}
-                </p>
+                <p className="text-xs text-purple-300">Restricted Administrator Portal</p>
               </div>
             </div>
             <p className="mb-5 rounded-xl border border-gold-500/20 bg-purple-900/35 p-3 text-xs leading-relaxed text-purple-200">
-              Valid usernames: <span className="text-gold-300">saran</span>,{" "}
-              <span className="text-gold-300">anusha</span>,{" "}
-              <span className="text-gold-300">varshika</span>. Any non-empty password previews the
-              interface.
+              Authorized competition curators only. Sign in with your administrator username and
+              password.
             </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <FloatingLabelInput
@@ -80,6 +79,7 @@ export default function AdminLoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 icon={<User className="h-4 w-4" />}
+                autoComplete="username"
               />
               <FloatingLabelInput
                 label="Password"
@@ -87,6 +87,7 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 icon={<KeyRound className="h-4 w-4" />}
+                autoComplete="current-password"
               />
               {error && (
                 <div className="rounded-xl border border-dashed border-gold-500/65 bg-purple-900/45 px-3.5 py-2.5 text-xs text-gold-200">
@@ -95,10 +96,11 @@ export default function AdminLoginPage() {
               )}
               <button
                 type="submit"
+                disabled={submitting}
                 className="crystal-btn-gold h-12 w-full text-xs uppercase tracking-[0.2em]"
               >
                 <Lock className="h-4 w-4" />
-                <span>Login</span>
+                <span>{submitting ? "Verifying..." : "Login"}</span>
               </button>
             </form>
           </div>

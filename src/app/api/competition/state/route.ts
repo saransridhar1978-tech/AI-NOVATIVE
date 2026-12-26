@@ -84,9 +84,9 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const activityLimit = Math.min(80, Math.max(10, Number(url.searchParams.get("activityLimit")) || 40));
-  const subPageSize = Math.min(60, Math.max(10, Number(url.searchParams.get("subLimit")) || 36));
-  const teamLimit = Math.min(200, Math.max(20, Number(url.searchParams.get("teamLimit")) || 100));
+  const activityLimit = Math.min(100, Math.max(10, Number(url.searchParams.get("activityLimit")) || 60));
+  const subPageSize = Math.min(200, Math.max(10, Number(url.searchParams.get("subLimit")) || 60));
+  const teamLimit = Math.min(300, Math.max(20, Number(url.searchParams.get("teamLimit")) || 200));
 
   // Fast local JWT verification (getClaims avoids GoTrue Auth server RTT on read paths)
   const [cachedPublic, claimsRes] = await Promise.all([

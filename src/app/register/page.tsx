@@ -43,7 +43,7 @@ type FormErrors = Partial<Record<keyof FormState | "global", string>>;
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { state, backendMode, registerTeamAsync } = useDemoStore();
+  const { state, registerTeamAsync } = useDemoStore();
 
   const [form, setForm] = useState<FormState>({
     id: "",
@@ -67,7 +67,7 @@ export default function RegisterPage() {
 
   const validate = (): boolean => {
     const next: FormErrors = {};
-    if (!form.id.trim()) next.id = "Team ID is required (e.g. AUR-204).";
+    if (!form.id.trim()) next.id = "Team ID is required (e.g. AIN-101).";
     else if (!/^[A-Za-z0-9-_]{3,16}$/.test(form.id.trim())) {
       next.id = "Use 3–16 letters, numbers, or hyphens.";
     }
@@ -167,11 +167,11 @@ export default function RegisterPage() {
               Welcome to AI NOVATIVE – MEME MAKER, <span className="text-gold-300">{registeredTeam.name}</span>
             </p>
             <p className="mt-2 text-xs uppercase tracking-[0.22em] text-purple-300">
-              Team ID: {registeredTeam.id} · Stored locally in demo state
+              Team ID: {registeredTeam.id}
             </p>
             <p className="mx-auto mt-5 max-w-md text-xs leading-relaxed text-purple-200/85">
-              Your three-member team profile is ready and signed in for this frontend preview.
-              Real backend persistence and authentication will connect in the next stage.
+              Your three-member team profile is registered and securely signed in. Proceed to your
+              dashboard to check the live round timer and submit your entry.
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <button
@@ -203,7 +203,7 @@ export default function RegisterPage() {
                 </h2>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FloatingLabelInput
-                    label="Team ID (e.g. AUR-204)"
+                    label="Team ID (e.g. AIN-101)"
                     value={form.id}
                     onChange={(e) => setField("id", e.target.value.toUpperCase())}
                     error={errors.id}
@@ -263,7 +263,7 @@ export default function RegisterPage() {
               <div className="border-t border-gold-500/18 pt-6">
                 <h2 className="mb-4 flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.24em] text-gold-300">
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span>Portal Credentials (Demo Preview)</span>
+                  <span>Portal Credentials</span>
                 </h2>
                 <div className="space-y-4">
                   <FloatingLabelInput
@@ -303,9 +303,7 @@ export default function RegisterPage() {
 
               <div className="flex flex-col items-center justify-between gap-4 border-t border-gold-500/18 pt-6 sm:flex-row">
                 <p className="text-[11px] text-purple-300/85">
-                  {backendMode === "supabase"
-                    ? "Your account & 3-member roster are persisted securely in Supabase."
-                    : "Preview mode — connect Supabase env vars in .env.local for live persistence."}
+                  Your account and 3-member roster are stored securely for the competition.
                 </p>
                 <button
                   type="submit"

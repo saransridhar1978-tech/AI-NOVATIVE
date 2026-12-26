@@ -1,7 +1,7 @@
 /**
  * Backend-Ready Service Interfaces
  * --------------------------------
- * This frontend prototype intentionally runs on browser-local demonstration state.
+ * Service contracts for authentication, storage, timers, and competition operations.
  * When connecting a backend (REST / GraphQL / database / auth / object storage),
  * implement these contracts without modifying UI components.
  */

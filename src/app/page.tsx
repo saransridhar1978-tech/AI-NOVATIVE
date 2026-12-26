@@ -20,9 +20,9 @@ const CrystalBackdrop = dynamic(
 
 export default function LoginPage() {
   const router = useRouter();
-  const { state, backendMode, loginParticipantAsync, pushToast } = useDemoStore();
+  const { state, loginParticipantAsync, pushToast } = useDemoStore();
 
-  const [email, setEmail] = useState("gilded.irony@college.edu");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,6 +31,7 @@ export default function LoginPage() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
+  const [resetSubmitting, setResetSubmitting] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,13 +65,16 @@ export default function LoginPage() {
       });
       return;
     }
+    setResetSubmitting(true);
     const res = await fetch("/api/auth/forgot-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: resetEmail }),
     }).catch(() => null);
-    if (res && !res.ok) {
-      const data = await res.json().catch(() => ({}));
+    setResetSubmitting(false);
+
+    if (!res || !res.ok) {
+      const data = res ? await res.json().catch(() => ({})) : {};
       pushToast({
         title: "Reset request failed",
         description: data.error || "Please try again shortly.",
@@ -80,11 +84,8 @@ export default function LoginPage() {
     }
     setResetSent(true);
     pushToast({
-      title: backendMode === "supabase" ? "Recovery email requested" : "Reset request simulated",
-      description:
-        backendMode === "supabase"
-          ? "Check your inbox for the Supabase recovery link."
-          : "Configure Supabase Auth in .env.local to send live recovery emails.",
+      title: "Recovery email requested",
+      description: "Check your registered inbox for password reset instructions.",
       tone: "gold",
     });
   };
@@ -97,7 +98,7 @@ export default function LoginPage() {
         variant="login"
       />
 
-      {/* Top minimal chrome: ONLY a tiny subtle Lock icon at the extreme top-right */}
+      {/* Top minimal chrome: subtle Lock icon at the extreme top-right for administrators */}
       <header className="relative z-20 flex items-center justify-between">
         <BrandMark size="sm" />
         <button
@@ -150,8 +151,8 @@ export default function LoginPage() {
                   Sign in with your team credentials
                 </p>
               </div>
-              <span className="rounded-full border border-purple-300/30 bg-purple-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-200">
-                {backendMode === "supabase" ? "Live Auth" : "Preview"}
+              <span className="rounded-full border border-gold-500/35 bg-purple-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-200">
+                Secure Portal
               </span>
             </div>
 
@@ -175,11 +176,7 @@ export default function LoginPage() {
               />
 
               <div className="flex items-center justify-between pt-0.5 text-xs">
-                <span className="text-purple-300/80">
-                  {backendMode === "supabase"
-                    ? "Secured by Supabase Auth"
-                    : "Preview mode · add .env.local for live auth"}
-                </span>
+                <span className="text-purple-300/80">Encrypted session authentication</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -204,7 +201,7 @@ export default function LoginPage() {
                 disabled={loading}
                 className="crystal-btn-gold mt-2 h-12 w-full text-sm uppercase tracking-[0.22em]"
               >
-                <span>{loading ? "Entering Atelier..." : "Login"}</span>
+                <span>{loading ? "Signing In..." : "Login"}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -222,38 +219,10 @@ export default function LoginPage() {
             </div>
           </div>
         </motion.div>
-
-        {/* Minimal demo team quick-fill chips */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.45 }}
-          className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[11px] text-purple-300"
-        >
-          <span>Demo teams:</span>
-          {[
-            { label: "AUR-101 (Round 1)", mail: "gilded.irony@college.edu" },
-            { label: "AUR-102 (Finalist)", mail: "velvet.punchline@college.edu" },
-            { label: "AUR-108 (Round 2)", mail: "faceted.wit@college.edu" },
-          ].map((preset) => (
-            <button
-              key={preset.mail}
-              type="button"
-              onClick={() => {
-                setEmail(preset.mail);
-                setPassword("demo-preview");
-                setError(null);
-              }}
-              className="rounded-full border border-gold-500/25 bg-purple-900/35 px-3 py-1 text-purple-200 transition-colors hover:border-gold-400/60 hover:text-gold-200"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </motion.div>
       </main>
 
       <footer className="relative z-10 flex flex-col items-center justify-between gap-2 text-[11px] tracking-[0.16em] text-purple-300/70 sm:flex-row">
-        <span>FRONTEND DEMONSTRATION · MOCK AUTHENTICATION ACTIVE</span>
+        <span>AI NOVATIVE – MEME MAKER · OFFICIAL EVENT PORTAL</span>
         <span>ROUND 1 · ROUND 2 · FINAL ROUND</span>
       </footer>
 
@@ -265,7 +234,7 @@ export default function LoginPage() {
         open={forgotOpen}
         onClose={() => setForgotOpen(false)}
         title="Recover Team Access"
-        subtitle="Password recovery flow preview (backend mailer connects later)"
+        subtitle="Reset your registered participant password"
         maxWidthClass="max-w-md"
       >
         {resetSent ? (
@@ -274,12 +243,12 @@ export default function LoginPage() {
               <Sparkles className="h-6 w-6" />
             </div>
             <h3 className="font-serif text-xl font-semibold text-gold-200">
-              Recovery Link Simulated
+              Recovery Request Sent
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-purple-200">
-              In production, a secure one-time reset link would be dispatched to{" "}
-              <span className="text-gold-300">{resetEmail}</span>. In this frontend prototype, any
-              non-empty password signs you in for testing.
+              If an account is registered for{" "}
+              <span className="text-gold-300">{resetEmail}</span>, a secure password recovery link
+              has been sent to your inbox.
             </p>
             <button
               type="button"
@@ -292,7 +261,7 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={handleForgotSubmit} className="space-y-4">
             <p className="text-xs leading-relaxed text-purple-200">
-              Enter your registered Team Email ID to preview the password reset confirmation flow.
+              Enter your registered Team Email ID to receive a secure password reset link.
             </p>
             <FloatingLabelInput
               label="Registered Team Email ID"
@@ -303,9 +272,10 @@ export default function LoginPage() {
             />
             <button
               type="submit"
+              disabled={resetSubmitting}
               className="crystal-btn-gold h-11 w-full text-xs uppercase tracking-[0.2em]"
             >
-              Send Reset Request
+              {resetSubmitting ? "Sending Request..." : "Send Reset Request"}
             </button>
           </form>
         )}

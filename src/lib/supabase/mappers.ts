@@ -26,7 +26,7 @@ export function mapRoundRow(r: Row): RoundConfig {
     status: (r.status as RoundConfig["status"]) ?? "open",
     enabled: Boolean(r.enabled ?? true),
     instructions: String(r.instructions ?? ""),
-    deadlineIso: String(r.deadline_at ?? new Date().toISOString()),
+    deadlineIso: r.deadline_at ? String(r.deadline_at) : "",
     maxFileSizeMb: Number(r.max_file_size_mb ?? 5),
     acceptedFormats: ["JPG", "JPEG", "PNG", "WEBP"],
   };
@@ -82,7 +82,7 @@ export function mapSubmissionRow(s: Row): MemeSubmission {
     roundId: (Number(s.round_id) as RoundId) || 1,
     title: String(s.title ?? ""),
     caption: s.caption ? String(s.caption) : undefined,
-    imageUrl: String(s.signed_url ?? s.public_url ?? "/images/memes/meme-1.svg"),
+    imageUrl: String(s.signed_url ?? s.public_url ?? ""),
     fileName: String(s.file_name ?? "meme.webp"),
     fileType: String(s.mime_type ?? "image/webp"),
     fileSizeKb: Math.max(1, Math.round(Number(s.file_size_bytes ?? 0) / 1024)),

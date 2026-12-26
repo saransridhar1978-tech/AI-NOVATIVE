@@ -158,7 +158,7 @@ export default function ResultsAndLeaderboardPage() {
                   <p className="font-display text-lg font-semibold text-gold-200">
                     {row.team.name}
                   </p>
-                  <p className="text-[11px] text-purple-300">{row.team.id}</p>
+                  <p className="text-[11px] text-purple-300">{row.team.teamCode ?? row.team.id}</p>
                   <p className="mt-1 mb-4 font-display text-2xl font-semibold tabular-nums-gold gold-static-text">
                     {row.totalScore} pts
                   </p>
@@ -228,7 +228,7 @@ export default function ResultsAndLeaderboardPage() {
                     <p className="text-[11px] text-purple-300">{row.team.college}</p>
                   </td>
                   <td className="px-4 py-4 text-xs tracking-wider text-purple-200">
-                    {row.team.id}
+                    {row.team.teamCode ?? row.team.id}
                   </td>
                   <td className="px-4 py-4 text-center tabular-nums-gold text-purple-200">
                     {row.round1Score ?? "—"}
@@ -272,6 +272,13 @@ export default function ResultsAndLeaderboardPage() {
                   </td>
                 </tr>
               ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-6 py-12 text-center text-sm text-purple-300">
+                    No teams registered or scored yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -289,7 +296,7 @@ export default function ResultsAndLeaderboardPage() {
         title="Declare Grand Champion?"
         description={`This will crown ${
           state.teams.find((t) => t.id === confirmWinnerId)?.name ?? confirmWinnerId
-        } as the competition Winner and publish the official leaderboard in this frontend demo.`}
+        } as the official competition Winner and publish the leaderboard on the Participant Dashboard.`}
         confirmLabel="Declare Champion"
       />
     </div>

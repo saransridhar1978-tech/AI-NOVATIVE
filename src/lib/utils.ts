@@ -120,7 +120,7 @@ export function exportLeaderboardToCsv(rows: LeaderboardRow[]): string {
   const body = rows.map((r) =>
     [
       r.rank,
-      r.team.id,
+      r.team.teamCode ?? r.team.id,
       r.team.name,
       r.team.college,
       r.round1Score ?? "—",
