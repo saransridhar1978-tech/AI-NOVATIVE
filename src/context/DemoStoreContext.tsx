@@ -179,6 +179,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const skipBroadcastRef = useRef(false);
+  const inFlightRefreshRef = useRef<Promise<void> | null>(null);
+  const realtimeChannelKeyRef = useRef<string | null>(null);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -390,14 +392,23 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshFromServer = useCallback(async () => {
-    try {
-      const res = await fetch("/api/competition/state", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = (await res.json()) as Record<string, unknown>;
-      applyServerSnapshot(json);
-    } catch {
-      // Remain cleanly in preview mode if unreachable
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
+    const task = (async () => {
+      try {
+        const res = await fetch("/api/competition/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as Record<string, unknown>;
+        applyServerSnapshot(json);
+      } catch {
+        // Remain cleanly in current state if transiently unreachable
+      } finally {
+        inFlightRefreshRef.current = null;
+      }
+    })();
+    inFlightRefreshRef.current = task;
+    return task;
   }, [applyServerSnapshot]);
 
   // Hydrate: try live Supabase API first, else load local preview state
@@ -423,33 +434,61 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshFromServer]);
 
-  // Selective Supabase Realtime (Free-Plan optimized: low-churn tables + scoped filter)
+  // Selective, deduplicated Supabase Realtime (Nano Compute optimized)
+  //  - Guests do NOT hold open Realtime sockets (saves all 200 slots for active teams & 3 admins)
+  //  - Patches timers/rounds/settings/shortlists/leaderboard IN-MEMORY from payload.new (0 refetch storm!)
+  //  - Participants ONLY subscribe to their own team_id on shortlists, and leaderboard only when published
   useEffect(() => {
     if (backendMode !== "supabase") return;
+    if (state.session.role === "guest") return;
     const sb = createSupabaseBrowserClient();
     if (!sb) return;
 
+    const isAdmin = state.session.role === "admin";
+    const myTeamId = state.session.role === "participant" ? state.session.teamId : null;
+    if (!isAdmin && !myTeamId) return;
+
+    const lbAllowed = isAdmin || state.settings.resultsPublished;
+    const channelKey = `ai-novative-live:${state.session.role}:${myTeamId ?? "curators"}:${lbAllowed ? "lb" : "nolb"}`;
+    if (realtimeChannelKeyRef.current === channelKey) return;
+    realtimeChannelKeyRef.current = channelKey;
+
     const channel = sb
-      .channel("ai-novative-live")
+      .channel(channelKey)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "timers" },
-        () => void refreshFromServer()
+        { event: "UPDATE", schema: "public", table: "timers" },
+        (payload: { new?: Record<string, unknown> }) => {
+          if (!payload.new) return;
+          const mapped = mapTimerRow(payload.new);
+          setState((prev) => ({
+            ...prev,
+            timers: { ...prev.timers, [mapped.roundId]: mapped },
+          }));
+        }
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "rounds" },
-        () => void refreshFromServer()
+        { event: "UPDATE", schema: "public", table: "rounds" },
+        (payload: { new?: Record<string, unknown> }) => {
+          if (!payload.new) return;
+          const mapped = mapRoundRow(payload.new);
+          setState((prev) => ({
+            ...prev,
+            rounds: { ...prev.rounds, [mapped.id]: mapped },
+          }));
+        }
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "competition_settings" },
-        () => void refreshFromServer()
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "leaderboard" },
-        () => void refreshFromServer()
+        { event: "UPDATE", schema: "public", table: "competition_settings" },
+        (payload: { new?: Record<string, unknown> }) => {
+          if (!payload.new) return;
+          setState((prev) => ({
+            ...prev,
+            settings: mapSettingsRow(payload.new!, prev.settings),
+          }));
+        }
       )
       .on(
         "postgres_changes",
@@ -457,18 +496,60 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           event: "*",
           schema: "public",
           table: "shortlists",
-          ...(state.session.role === "participant" && state.session.teamId
-            ? { filter: `team_id=eq.${state.session.teamId}` }
-            : {}),
+          ...(myTeamId ? { filter: `team_id=eq.${myTeamId}` } : {}),
         },
-        () => void refreshFromServer()
-      )
-      .subscribe();
+        (payload: { new?: Record<string, unknown> }) => {
+          const row = payload.new;
+          if (!row) return;
+          const targetTeamId = String(row.team_id ?? "");
+          const rId = Number(row.round_id) as RoundId;
+          if (myTeamId && targetTeamId !== myTeamId) return; // defense in depth
+          if (![1, 2, 3].includes(rId)) return;
+          setState((prev) => ({
+            ...prev,
+            teams: prev.teams.map((t) => {
+              if (t.id !== targetTeamId) return t;
+              return {
+                ...t,
+                roundProgress: {
+                  ...t.roundProgress,
+                  [rId]: row.status as Team["roundProgress"][RoundId],
+                },
+                unlockSeen:
+                  rId === 2 || rId === 3
+                    ? { ...t.unlockSeen, [rId]: Boolean(row.unlock_seen ?? false) }
+                    : t.unlockSeen,
+              };
+            }),
+          }));
+        }
+      );
+
+    if (lbAllowed) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "leaderboard" },
+        (payload: { new?: Record<string, unknown> }) => {
+          const r = payload.new;
+          if (!r) return;
+          if (!isAdmin && !r.is_published) return;
+          const tid = String(r.team_id ?? "");
+          if (!tid) return;
+          // Jittered coalescing refresh keeps standings consistent without thundering herd
+          window.setTimeout(() => void refreshFromServer(), 350 + Math.random() * 900);
+        }
+      );
+    }
+
+    channel.subscribe();
 
     return () => {
+      if (realtimeChannelKeyRef.current === channelKey) {
+        realtimeChannelKeyRef.current = null;
+      }
       void sb.removeChannel(channel);
     };
-  }, [backendMode, state.session.role, state.session.teamId, refreshFromServer]);
+  }, [backendMode, state.session.role, state.session.teamId, state.settings.resultsPublished, refreshFromServer]);
 
   // Cross-tab BroadcastChannel sync for offline Preview mode
   useEffect(() => {

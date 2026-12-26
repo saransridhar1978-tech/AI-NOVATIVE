@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/lib/supabase/authGuard";
+import { invalidateCachePrefix } from "@/lib/supabase/resilience";
 import { firstZodError, roundConfigPatchSchema } from "@/lib/validation/schemas";
 
 export async function PATCH(request: Request) {
@@ -27,6 +28,7 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  invalidateCachePrefix("public:");
 
   await auth.supabase.from("activity_logs").insert({
     category: "round",

@@ -22,6 +22,8 @@ export default function MemeSubmissionsGalleryPage() {
   const [roundFilter, setRoundFilter] = useState<"all" | RoundId>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | SubmissionStatus>("all");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 12;
   const [selectedSubId, setSelectedSubId] = useState<string | null>(null);
   const [teamDrawerId, setTeamDrawerId] = useState<string | null>(null);
 
@@ -40,6 +42,13 @@ export default function MemeSubmissionsGalleryPage() {
       );
     });
   }, [state.submissions, state.teams, roundFilter, statusFilter, query]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedSubmissions = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
 
   const activeSub: MemeSubmission | null = selectedSubId
     ? state.submissions.find((s) => s.id === selectedSubId) ?? null
@@ -125,7 +134,7 @@ export default function MemeSubmissionsGalleryPage() {
 
       {/* Gallery Grid */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((sub) => {
+        {pagedSubmissions.map((sub) => {
           const team = state.teams.find((t) => t.id === sub.teamId);
           const score = state.scores[sub.id];
           return (
@@ -138,6 +147,8 @@ export default function MemeSubmissionsGalleryPage() {
                 <img
                   src={sub.imageUrl}
                   alt={sub.title}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
@@ -196,6 +207,32 @@ export default function MemeSubmissionsGalleryPage() {
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-gold-500/20 bg-charcoal-950/50 px-5 py-3 text-xs">
+          <span className="text-purple-300">
+            Page {safePage} of {totalPages} ({filtered.length} total submissions)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {filtered.length === 0 && (
         <div className="crystal-panel rounded-3xl p-14 text-center text-sm text-purple-300">

@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { requireTeamUser } from "@/lib/supabase/authGuard";
 import { MEME_STORAGE_BUCKET } from "@/lib/supabase/env";
+import { checkRateLimit, invalidateSignedUrl, setCachedSignedUrl } from "@/lib/supabase/resilience";
 import { firstZodError, submissionMetadataSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
   const auth = await requireTeamUser();
   if (auth.error || !auth.supabase || !auth.user || !auth.team) return auth.error;
+
+  const rl = checkRateLimit(`sub:${auth.user.id}`, 12, 5 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many submission updates. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
 
   let body: unknown;
   try {
@@ -99,9 +108,13 @@ export async function POST(request: Request) {
     message: `Submitted Round ${input.roundId} meme “${input.title}”.`,
   });
 
+  invalidateSignedUrl(input.storagePath);
   const { data: signed } = await auth.supabase.storage
     .from(MEME_STORAGE_BUCKET)
     .createSignedUrl(input.storagePath, 3600);
+  if (signed?.signedUrl) {
+    setCachedSignedUrl(input.storagePath, signed.signedUrl);
+  }
 
   return NextResponse.json({
     ok: true,

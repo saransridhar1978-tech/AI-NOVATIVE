@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/lib/supabase/authGuard";
+import { invalidateCachePrefix } from "@/lib/supabase/resilience";
 import { firstZodError, settingsPatchSchema } from "@/lib/validation/schemas";
 
 export async function PATCH(request: Request) {
@@ -34,6 +35,7 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  invalidateCachePrefix("public:");
 
   if (parsed.data.winnerTeamId !== undefined) {
     // Demote any previous winner back to finalist before assigning a new champion

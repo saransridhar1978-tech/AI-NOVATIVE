@@ -1,6 +1,70 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/lib/supabase/authGuard";
+import { MEME_STORAGE_BUCKET } from "@/lib/supabase/env";
+import { getCachedSignedUrl, setCachedSignedUrl } from "@/lib/supabase/resilience";
 import { firstZodError, submissionStatusSchema } from "@/lib/validation/schemas";
+
+const SUB_COLS =
+  "id, team_id, round_id, title, caption, storage_path, file_name, mime_type, file_size_bytes, status, submitted_at";
+
+/**
+ * Paginated Meme Submissions Listing for Admin Gallery (Nano Compute Friendly).
+ */
+export async function GET(request: Request) {
+  const auth = await requireAdminUser();
+  if (auth.error || !auth.supabase) return auth.error;
+
+  const url = new URL(request.url);
+  const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+  const pageSize = Math.min(48, Math.max(6, Number(url.searchParams.get("pageSize")) || 12));
+  const roundParam = url.searchParams.get("roundId");
+  const statusParam = url.searchParams.get("status");
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let query = auth.supabase
+    .from("submissions")
+    .select(SUB_COLS, { count: "exact" })
+    .order("submitted_at", { ascending: false })
+    .range(from, to);
+
+  if (roundParam && ["1", "2", "3"].includes(roundParam)) {
+    query = query.eq("round_id", Number(roundParam));
+  }
+  if (statusParam && ["pending", "approved", "shortlisted", "rejected"].includes(statusParam)) {
+    query = query.eq("status", statusParam);
+  }
+
+  const { data, count, error } = await query;
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  const rows = data ?? [];
+  const missing = rows
+    .map((r) => String(r.storage_path))
+    .filter((p) => p && !getCachedSignedUrl(p));
+
+  if (missing.length > 0) {
+    const { data: signed } = await auth.supabase.storage
+      .from(MEME_STORAGE_BUCKET)
+      .createSignedUrls(missing, 3600);
+    signed?.forEach((entry) => {
+      if (entry.path && entry.signedUrl) {
+        setCachedSignedUrl(entry.path, entry.signedUrl);
+      }
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    page,
+    pageSize,
+    total: count ?? 0,
+    submissions: rows.map((r) => ({
+      ...r,
+      signed_url: getCachedSignedUrl(String(r.storage_path)) ?? null,
+    })),
+  });
+}
 
 export async function PATCH(request: Request) {
   const auth = await requireAdminUser();

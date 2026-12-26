@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { adminUsernameToEmail } from "@/lib/supabase/env";
+import { checkRateLimit, getClientIp } from "@/lib/supabase/resilience";
 import { adminLoginSchema, firstZodError } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`admin-login:${getClientIp(request)}`, 12, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many administrator login attempts. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(

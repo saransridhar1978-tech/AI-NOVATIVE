@@ -15,8 +15,8 @@ export interface CompressedImageResult {
   height: number;
 }
 
-const MAX_DIMENSION = 1600;
-const TARGET_QUALITY = 0.82;
+const MAX_DIMENSION = 1400;
+const TARGET_QUALITY = 0.78;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export async function compressMemeImage(source: File): Promise<CompressedImageResult> {

@@ -86,6 +86,8 @@ export default function ShortlistingPage() {
                   <img
                     src={sub.imageUrl}
                     alt={sub.title}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

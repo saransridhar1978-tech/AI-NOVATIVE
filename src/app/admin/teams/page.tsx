@@ -13,6 +13,8 @@ export default function TeamManagementPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled" | "online">("all");
   const [roundFilter, setRoundFilter] = useState<"all" | "1" | "2" | "3">("all");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
 
   const filteredTeams = useMemo(() => {
@@ -36,6 +38,13 @@ export default function TeamManagementPage() {
       );
     });
   }, [state.teams, query, statusFilter, roundFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTeams.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedTeams = useMemo(
+    () => filteredTeams.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredTeams, safePage]
+  );
 
   const activeDetail = selectedTeam
     ? state.teams.find((t) => t.id === selectedTeam.id) ?? selectedTeam
@@ -113,6 +122,31 @@ export default function TeamManagementPage() {
             </option>
           </select>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t border-gold-500/18 px-5 py-3 text-xs">
+            <span className="text-purple-300">
+              Page {safePage} of {totalPages} ({filteredTeams.length} teams)
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Responsive Table */}
@@ -132,7 +166,7 @@ export default function TeamManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredTeams.map((team) => (
+              {pagedTeams.map((team) => (
                 <tr
                   key={team.id}
                   onClick={() => setSelectedTeam(team)}
@@ -219,6 +253,31 @@ export default function TeamManagementPage() {
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t border-gold-500/18 px-5 py-3 text-xs">
+            <span className="text-purple-300">
+              Page {safePage} of {totalPages} ({filteredTeams.length} teams)
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="crystal-btn-glass h-8 rounded-lg px-3 text-[11px]"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Crystal-Glass Team Profile Slide-Over Panel */}

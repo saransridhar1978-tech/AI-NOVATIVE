@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { checkRateLimit, getClientIp } from "@/lib/supabase/resilience";
 import { firstZodError } from "@/lib/validation/schemas";
 
 const schema = z.object({
@@ -8,6 +9,13 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`forgot:${getClientIp(request)}`, 6, 5 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many recovery requests. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json({

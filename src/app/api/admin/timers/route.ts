@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/lib/supabase/authGuard";
+import { invalidateCachePrefix } from "@/lib/supabase/resilience";
 import { firstZodError, timerUpdateSchema } from "@/lib/validation/schemas";
 
 export async function PATCH(request: Request) {
@@ -84,6 +85,7 @@ export async function PATCH(request: Request) {
     .single();
 
   if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 400 });
+  invalidateCachePrefix("public:");
 
   await auth.supabase.from("activity_logs").insert({
     category: "timer",

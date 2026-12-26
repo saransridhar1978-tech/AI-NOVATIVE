@@ -9,6 +9,13 @@ import {
   timerUpdateSchema,
   submissionMetadataSchema,
 } from "../src/lib/validation/schemas.ts";
+import {
+  checkRateLimit,
+  getCachedValue,
+  invalidateCachePrefix,
+  setCachedValue,
+  withTransientRetry,
+} from "../src/lib/supabase/resilience.ts";
 import type { Team, ScoreBreakdown } from "../src/types/competition.ts";
 
 describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
@@ -186,5 +193,26 @@ describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
     assert.ok(csv.includes('"School of ""Art"""'));
     assert.equal(validateEmail("team@college.edu"), true);
     assert.equal(validateEmail("bad-email"), false);
+  });
+
+  it("caches public metadata, invalidates cleanly, rate-limits, and retries transient errors", async () => {
+    setCachedValue("public:test", { ok: true }, 10_000);
+    assert.deepEqual(getCachedValue("public:test"), { ok: true });
+    invalidateCachePrefix("public:");
+    assert.equal(getCachedValue("public:test"), null);
+
+    const k = `unit-${Date.now()}`;
+    assert.equal(checkRateLimit(k, 2, 10_000).allowed, true);
+    assert.equal(checkRateLimit(k, 2, 10_000).allowed, true);
+    assert.equal(checkRateLimit(k, 2, 10_000).allowed, false);
+
+    let tries = 0;
+    const val = await withTransientRetry(async () => {
+      tries++;
+      if (tries < 2) throw { status: 503, message: "temporarily unavailable" };
+      return "recovered";
+    }, 3, 10);
+    assert.equal(val, "recovered");
+    assert.equal(tries, 2);
   });
 });

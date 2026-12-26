@@ -263,6 +263,8 @@ export default function AdminOverviewPage() {
                   <img
                     src={sub.imageUrl}
                     alt={sub.title}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="absolute left-2.5 top-2.5">

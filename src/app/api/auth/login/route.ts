@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { checkRateLimit, getClientIp } from "@/lib/supabase/resilience";
 import { firstZodError, participantLoginSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`login:${getClientIp(request)}`, 25, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many login attempts. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
