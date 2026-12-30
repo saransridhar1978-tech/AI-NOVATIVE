@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   CalendarClock,
   CheckSquare,
+  FileText,
   Images,
   Lock,
   Play,
@@ -225,6 +226,13 @@ export default function RoundManagementPage() {
 
                 {/* Config & Review Controls */}
                 <div className="space-y-2 border-t border-gold-500/18 pt-4">
+                  <Link
+                    href={`/admin/questions?round=${roundId}`}
+                    className="crystal-btn-glass h-9 w-full justify-start px-3.5 text-xs text-gold-200"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-gold-300" />
+                    <span>Set Questions</span>
+                  </Link>
                   <button
                     type="button"
                     onClick={() => openInstructions(roundId)}

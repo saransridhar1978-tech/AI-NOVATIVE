@@ -23,6 +23,8 @@ interface RoundCrystalCardProps {
   onUnlockComplete?: () => void;
   onOpen: (roundId: RoundId) => void;
   score?: number | null;
+  publishedQuestionCount?: number;
+  submittedQuestionCount?: number;
 }
 
 export function RoundCrystalCard({
@@ -34,6 +36,8 @@ export function RoundCrystalCard({
   onUnlockComplete,
   onOpen,
   score,
+  publishedQuestionCount,
+  submittedQuestionCount,
 }: RoundCrystalCardProps) {
   const [unlockPhase, setUnlockPhase] = useState<"idle" | "rotate" | "burst" | "done">("idle");
 
@@ -205,6 +209,14 @@ export function RoundCrystalCard({
               )}
               <span>{statusNote}</span>
             </div>
+
+            {!isLocked && publishedQuestionCount !== undefined && (
+              <p className="mt-2.5 px-1 text-[11px] text-gold-300/90">
+                {publishedQuestionCount > 0
+                  ? `${submittedQuestionCount ?? 0} / ${publishedQuestionCount} Questions Submitted`
+                  : "Questions will be announced by the admin."}
+              </p>
+            )}
 
             <div className="mt-5 pt-1">
               <button

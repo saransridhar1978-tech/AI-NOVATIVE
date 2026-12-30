@@ -138,6 +138,7 @@ export function createInitialDemoState(): DemoStoreState {
     teams: INITIAL_TEAMS,
     rounds: INITIAL_ROUNDS,
     timers: INITIAL_TIMERS,
+    questions: [],
     submissions: INITIAL_SUBMISSIONS,
     scores: INITIAL_SCORES,
     admins: INITIAL_ADMINS,

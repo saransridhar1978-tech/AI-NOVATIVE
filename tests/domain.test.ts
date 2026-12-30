@@ -8,6 +8,7 @@ import {
   passwordChangeSchema,
   timerUpdateSchema,
   submissionMetadataSchema,
+  roundQuestionsSchema,
 } from "../src/lib/validation/schemas.ts";
 import {
   checkRateLimit,
@@ -117,13 +118,28 @@ describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
     assert.equal(
       submissionMetadataSchema.safeParse({
         roundId: 1,
+        questionId: "11111111-1111-4111-8111-111111111111",
+        questionSlot: 1,
         title: "Clean Meme",
         fileName: "meme.webp",
         mimeType: "image/webp",
         fileSizeBytes: 240_000,
-        storagePath: "uid/round-1/meme.webp",
+        storagePath: "uid/AIN1/round-1/q-1/meme.webp",
       }).success,
       true
+    );
+    assert.equal(
+      submissionMetadataSchema.safeParse({
+        roundId: 1,
+        questionId: "11111111-1111-4111-8111-111111111111",
+        questionSlot: 6,
+        title: "Invalid Slot",
+        fileName: "meme.webp",
+        mimeType: "image/webp",
+        fileSizeBytes: 240_000,
+        storagePath: "uid/AIN1/round-1/q-6/meme.webp",
+      }).success,
+      false
     );
     assert.equal(
       submissionMetadataSchema.safeParse({
@@ -214,5 +230,72 @@ describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
     }, 3, 10);
     assert.equal(val, "recovered");
     assert.equal(tries, 2);
+  });
+
+  it("enforces exact 5/3/2 question counts for publish and allows partial drafts", () => {
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 1,
+        action: "publish",
+        items: ["T1", "T2", "T3", "T4", "T5"],
+      }).success,
+      true
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 1,
+        action: "publish",
+        items: ["T1", "T2", "T3", "T4"],
+      }).success,
+      false
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 1,
+        action: "publish",
+        items: ["T1", "T2", "T3", "T4", ""],
+      }).success,
+      false
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 1,
+        action: "save_draft",
+        items: ["T1", "", "T3", "", ""],
+      }).success,
+      true
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 2,
+        action: "publish",
+        items: ["Q1", "Q2", "Q3"],
+      }).success,
+      true
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 2,
+        action: "save_draft",
+        items: ["Q1", "Q2", "Q3", "Q4"],
+      }).success,
+      false
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 3,
+        action: "publish",
+        items: ["F1", "F2"],
+      }).success,
+      true
+    );
+    assert.equal(
+      roundQuestionsSchema.safeParse({
+        roundId: 3,
+        action: "publish",
+        items: ["F1", "F2", "F3"],
+      }).success,
+      false
+    );
   });
 });

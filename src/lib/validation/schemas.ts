@@ -52,6 +52,8 @@ export const passwordChangeSchema = z
 
 export const submissionMetadataSchema = z.object({
   roundId: roundIdSchema,
+  questionId: z.string().uuid().optional(),
+  questionSlot: z.number().int().min(1).max(5).optional(),
   title: z.string().trim().min(1, "Meme title is required.").max(140),
   caption: z.string().trim().max(600).optional(),
   fileName: z.string().trim().min(1).max(200),
@@ -102,6 +104,49 @@ export const settingsPatchSchema = z.object({
   activeBroadcastRound: roundIdSchema.optional(),
   announcementBanner: z.string().trim().min(1).max(400).optional(),
 });
+
+export const ROUND_QUESTION_COUNTS: Record<1 | 2 | 3, number> = {
+  1: 5,
+  2: 3,
+  3: 2,
+};
+
+export const roundQuestionsSchema = z
+  .object({
+    roundId: roundIdSchema,
+    action: z.enum(["save_draft", "publish"]),
+    items: z.array(z.string().max(600, "Each prompt must be 600 characters or fewer.")),
+  })
+  .superRefine((data, ctx) => {
+    const expected = ROUND_QUESTION_COUNTS[data.roundId];
+    if (data.items.length > expected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: `Round ${data.roundId} allows at most ${expected} items.`,
+      });
+      return;
+    }
+    if (data.action === "publish") {
+      if (data.items.length !== expected) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["items"],
+          message: `Round ${data.roundId} requires exactly ${expected} items before publishing.`,
+        });
+        return;
+      }
+      data.items.forEach((raw, idx) => {
+        if (raw.trim().length === 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["items", idx],
+            message: `Item ${idx + 1} cannot be empty before publishing Round ${data.roundId}.`,
+          });
+        }
+      });
+    }
+  });
 
 export function firstZodError(err: z.ZodError): string {
   return err.issues[0]?.message ?? "Invalid input provided.";

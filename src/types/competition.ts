@@ -68,6 +68,8 @@ export interface MemeSubmission {
   id: string;
   teamId: string;
   roundId: RoundId;
+  questionId?: string | null;
+  questionSlot?: number | null;
   title: string;
   caption?: string;
   imageUrl: string;
@@ -160,11 +162,26 @@ export interface LeaderboardRow {
   finalStatus: "Winner" | "Finalist" | "Shortlisted" | "Active" | "Completed" | "Disabled";
 }
 
+export type QuestionStatus = "draft" | "published";
+
+export interface RoundQuestion {
+  id: string;
+  roundId: RoundId;
+  slotNumber: number;
+  promptText: string;
+  status: QuestionStatus;
+  createdByUsername: string;
+  updatedByUsername: string;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
 export interface DemoStoreState {
   version: number;
   teams: Team[];
   rounds: Record<RoundId, RoundConfig>;
   timers: Record<RoundId, RoundTimer>;
+  questions: RoundQuestion[];
   submissions: MemeSubmission[];
   scores: Record<string, ScoreBreakdown>;
   admins: AdminAccount[];

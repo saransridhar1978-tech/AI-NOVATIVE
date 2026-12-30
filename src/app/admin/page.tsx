@@ -290,7 +290,9 @@ export default function AdminOverviewPage() {
                   </div>
                   <div className="p-3.5">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300">
-                      Round {sub.roundId} · {team?.teamCode ?? sub.teamId}
+                      Round {sub.roundId}
+                      {sub.questionSlot ? ` · Q${sub.questionSlot}` : ""} ·{" "}
+                      {team?.teamCode ?? sub.teamId}
                     </p>
                     <p className="mt-1 truncate text-sm font-semibold text-purple-100">{sub.title}</p>
                     <p className="mt-0.5 truncate text-[11px] text-purple-300">

@@ -24,13 +24,15 @@ const TEAM_COLS =
   "id, user_id, team_code, name, leader_name, member_2_name, member_3_name, college, email, registration_status, login_status, last_active_at, created_at";
 const SHORTLIST_COLS = "team_id, round_id, status, unlock_seen";
 const SUB_COLS =
-  "id, team_id, round_id, title, caption, storage_path, file_name, mime_type, file_size_bytes, status, submitted_at";
+  "id, team_id, round_id, question_id, question_slot, title, caption, storage_path, file_name, mime_type, file_size_bytes, status, submitted_at";
 const SCORE_COLS =
   "submission_id, team_id, round_id, creativity, humour, relevance, originality, total, comments, scored_by_username, updated_at";
 const ACTIVITY_COLS =
   "id, category, actor_name, actor_role, team_id, round_id, message, created_at";
 const LB_COLS =
   "team_id, team_code, team_name, college, round_1_score, round_2_score, round_3_score, total_score, final_status, is_published";
+const QUESTION_COLS =
+  "id, round_id, slot_number, prompt_text, status, created_by_username, updated_by_username, published_at, updated_at";
 
 interface PublicMetadata {
   rounds: unknown[];
@@ -85,7 +87,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const activityLimit = Math.min(100, Math.max(10, Number(url.searchParams.get("activityLimit")) || 60));
-  const subPageSize = Math.min(200, Math.max(10, Number(url.searchParams.get("subLimit")) || 60));
+  const subPageSize = Math.min(500, Math.max(10, Number(url.searchParams.get("subLimit")) || 200));
   const teamLimit = Math.min(300, Math.max(20, Number(url.searchParams.get("teamLimit")) || 200));
 
   // Fast local JWT verification (getClaims avoids GoTrue Auth server RTT on read paths)
@@ -156,14 +158,21 @@ export async function GET(request: Request) {
     .maybeSingle();
 
   if (adminProfile) {
-    const [teamsRes, shortlistsRes, subsRes, scoresRes, adminsRes, actsRes] = await Promise.all([
-      supabase.from("teams").select(TEAM_COLS).order("created_at", { ascending: false }).limit(teamLimit),
-      supabase.from("shortlists").select(SHORTLIST_COLS),
-      supabase.from("submissions").select(SUB_COLS).order("submitted_at", { ascending: false }).limit(subPageSize),
-      supabase.from("judging_scores").select(SCORE_COLS),
-      supabase.from("admins").select(ADMIN_COLS).order("username", { ascending: true }),
-      supabase.from("activity_logs").select(ACTIVITY_COLS).order("created_at", { ascending: false }).limit(activityLimit),
-    ]);
+    const [teamsRes, shortlistsRes, subsRes, scoresRes, adminsRes, actsRes, questionsRes] =
+      await Promise.all([
+        supabase.from("teams").select(TEAM_COLS).order("created_at", { ascending: false }).limit(teamLimit),
+        supabase.from("shortlists").select(SHORTLIST_COLS),
+        supabase.from("submissions").select(SUB_COLS).order("submitted_at", { ascending: false }).limit(subPageSize),
+        supabase.from("judging_scores").select(SCORE_COLS),
+        supabase.from("admins").select(ADMIN_COLS).order("username", { ascending: true }),
+        supabase.from("activity_logs").select(ACTIVITY_COLS).order("created_at", { ascending: false }).limit(activityLimit),
+        supabase
+          .from("round_questions")
+          .select(QUESTION_COLS)
+          .order("round_id", { ascending: true })
+          .order("status", { ascending: true })
+          .order("slot_number", { ascending: true }),
+      ]);
 
     const rawSubs = subsRes.data ?? [];
     const signedMap = await resolveSignedUrlsBatched(
@@ -180,6 +189,7 @@ export async function GET(request: Request) {
         ...meta,
         teams: teamsRes.data ?? [],
         progress: shortlistsRes.data ?? [],
+        questions: questionsRes.data ?? [],
         submissions: rawSubs.map((s) => ({
           ...s,
           signed_url: signedMap.get(String(s.storage_path)) ?? null,
@@ -207,7 +217,7 @@ export async function GET(request: Request) {
   }
 
   const published = Boolean(meta.settings?.results_published);
-  const [shortlistsRes, subsRes, scoresRes, lbRes] = await Promise.all([
+  const [shortlistsRes, subsRes, scoresRes, lbRes, questionsRes] = await Promise.all([
     supabase.from("shortlists").select(SHORTLIST_COLS).eq("team_id", team.id),
     supabase.from("submissions").select(SUB_COLS).eq("team_id", team.id).order("round_id", { ascending: true }),
     published
@@ -216,6 +226,12 @@ export async function GET(request: Request) {
     published
       ? supabase.from("leaderboard").select(LB_COLS).eq("is_published", true).order("total_score", { ascending: false }).limit(50)
       : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("round_questions")
+      .select(QUESTION_COLS)
+      .eq("status", "published")
+      .order("round_id", { ascending: true })
+      .order("slot_number", { ascending: true }),
   ]);
 
   const rawSubs = subsRes.data ?? [];
@@ -232,6 +248,7 @@ export async function GET(request: Request) {
       currentTeam: team,
       ...meta,
       progress: shortlistsRes.data ?? [],
+      questions: questionsRes.data ?? [],
       submissions: rawSubs.map((s) => ({
         ...s,
         signed_url: signedMap.get(String(s.storage_path)) ?? null,

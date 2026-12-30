@@ -145,6 +145,7 @@ function JudgingStudioContent() {
             >
               <span className="text-[10px] font-semibold uppercase tracking-wider text-gold-300">
                 R{sub.roundId}
+                {sub.questionSlot ? `·Q${sub.questionSlot}` : ""}
               </span>
               <span className="max-w-[130px] truncate">{sub.title}</span>
               <span
@@ -169,7 +170,9 @@ function JudgingStudioContent() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold-500/18 px-6 py-4">
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-300">
-                Round {activeSub.roundId} · {activeTeam?.teamCode ?? activeSub.teamId}
+                Round {activeSub.roundId}
+                {activeSub.questionSlot ? ` · Question ${activeSub.questionSlot}` : ""} ·{" "}
+                {activeTeam?.teamCode ?? activeSub.teamId}
               </span>
               <h2 className="font-serif text-2xl font-semibold text-purple-100">
                 {activeSub.title}

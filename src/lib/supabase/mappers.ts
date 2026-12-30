@@ -5,6 +5,7 @@ import type {
   MemeSubmission,
   RoundConfig,
   RoundId,
+  RoundQuestion,
   RoundTimer,
   ScoreBreakdown,
   Team,
@@ -80,6 +81,8 @@ export function mapSubmissionRow(s: Row): MemeSubmission {
     id: String(s.id),
     teamId: String(s.team_id),
     roundId: (Number(s.round_id) as RoundId) || 1,
+    questionId: s.question_id ? String(s.question_id) : null,
+    questionSlot: s.question_slot !== null && s.question_slot !== undefined ? Number(s.question_slot) : null,
     title: String(s.title ?? ""),
     caption: s.caption ? String(s.caption) : undefined,
     imageUrl: String(s.signed_url ?? s.public_url ?? ""),
@@ -144,5 +147,19 @@ export function mapSettingsRow(s: Row, prev?: CompetitionSettings): CompetitionS
     platformTagline: String(s.platform_tagline ?? "AI NOVATIVE – MEME MAKER"),
     reducedMotion: prev?.reducedMotion ?? Boolean(s.reduced_motion_default ?? false),
     particlesEnabled: prev?.particlesEnabled ?? Boolean(s.particles_default ?? true),
+  };
+}
+
+export function mapQuestionRow(q: Row): RoundQuestion {
+  return {
+    id: String(q.id),
+    roundId: (Number(q.round_id) as RoundId) || 1,
+    slotNumber: Number(q.slot_number ?? 1),
+    promptText: String(q.prompt_text ?? ""),
+    status: q.status === "published" ? "published" : "draft",
+    createdByUsername: String(q.created_by_username ?? ""),
+    updatedByUsername: String(q.updated_by_username ?? ""),
+    publishedAt: q.published_at ? String(q.published_at) : null,
+    updatedAt: String(q.updated_at ?? new Date().toISOString()),
   };
 }

@@ -7,6 +7,7 @@ import { MEME_STORAGE_BUCKET } from "@/lib/supabase/env";
 import {
   mapActivityRow,
   mapAdminRow,
+  mapQuestionRow,
   mapRoundRow,
   mapScoreRow,
   mapSettingsRow,
@@ -89,6 +90,11 @@ interface DemoStoreContextValue {
 
   // Round Management
   updateRoundConfig: (roundId: RoundId, patch: Partial<RoundConfig>, logMessage?: string) => void;
+  saveRoundQuestionsAsync: (
+    roundId: RoundId,
+    action: "save_draft" | "publish",
+    items: string[]
+  ) => Promise<{ ok: boolean; error?: string }>;
   shortlistTeamForNextRound: (teamId: string, completedRound: RoundId) => void;
   rejectTeamInRound: (teamId: string, roundId: RoundId) => void;
   revertTeamRoundDecision: (teamId: string, roundId: RoundId) => void;
@@ -103,6 +109,8 @@ interface DemoStoreContextValue {
   submitMeme: (payload: {
     teamId: string;
     roundId: RoundId;
+    questionId?: string | null;
+    questionSlot?: number | null;
     title: string;
     caption?: string;
     imageUrl: string;
@@ -113,6 +121,8 @@ interface DemoStoreContextValue {
   submitMemeWithStorageAsync: (payload: {
     teamId: string;
     roundId: RoundId;
+    questionId?: string | null;
+    questionSlot?: number | null;
     title: string;
     caption?: string;
     file?: File | null;
@@ -233,6 +243,10 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           string,
           unknown
         >[]).map(mapSubmissionRow);
+        const questions = ((Array.isArray(payload.questions) ? payload.questions : []) as Record<
+          string,
+          unknown
+        >[]).map(mapQuestionRow);
         const scores: Record<string, ScoreBreakdown> = {};
         ((Array.isArray(payload.scores) ? payload.scores : []) as Record<string, unknown>[]).forEach(
           (sc) => {
@@ -258,6 +272,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           timers: nextTimers,
           settings: nextSettings,
           teams,
+          questions,
           submissions,
           scores,
           admins: admins.length > 0 ? admins : prev.admins,
@@ -280,6 +295,10 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           string,
           unknown
         >[]).map(mapSubmissionRow);
+        const questions = ((Array.isArray(payload.questions) ? payload.questions : []) as Record<
+          string,
+          unknown
+        >[]).map(mapQuestionRow);
         const scores: Record<string, ScoreBreakdown> = {};
         ((Array.isArray(payload.scores) ? payload.scores : []) as Record<string, unknown>[]).forEach(
           (sc) => {
@@ -375,6 +394,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           timers: nextTimers,
           settings: nextSettings,
           teams: [myTeam, ...lbTeams],
+          questions,
           submissions,
           scores,
           session: { role: "participant", teamId: myTeam.id, adminUsername: null },
@@ -386,6 +406,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         rounds: nextRounds,
         timers: nextTimers,
         settings: nextSettings,
+        questions: [],
         session: { role: "guest", teamId: null, adminUsername: null },
       };
     });
@@ -540,6 +561,21 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         }
       );
     }
+
+    // Round questions Realtime: RLS delivers ONLY published rows for unlocked rounds to participants
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "round_questions",
+        ...(isAdmin ? {} : { filter: "status=eq.published" }),
+      },
+      (payload: { new?: Record<string, unknown> }) => {
+        if (!isAdmin && payload.new && payload.new.status !== "published") return;
+        window.setTimeout(() => void refreshFromServer(), 350 + Math.random() * 900);
+      }
+    );
 
     channel.subscribe();
 
@@ -1403,6 +1439,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     (payload: {
       teamId: string;
       roundId: RoundId;
+      questionId?: string | null;
+      questionSlot?: number | null;
       title: string;
       caption?: string;
       imageUrl: string;
@@ -1414,6 +1452,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         id: createId(`SUB-R${payload.roundId}`),
         teamId: payload.teamId,
         roundId: payload.roundId,
+        questionId: payload.questionId ?? null,
+        questionSlot: payload.questionSlot ?? null,
         title: payload.title.trim(),
         caption: payload.caption?.trim(),
         imageUrl: payload.imageUrl,
@@ -1425,9 +1465,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       };
       setState((prev) => {
         const team = prev.teams.find((t) => t.id === payload.teamId);
-        const filtered = prev.submissions.filter(
-          (s) => !(s.teamId === payload.teamId && s.roundId === payload.roundId)
+        const filtered = prev.submissions.filter((s) =>
+          payload.questionId
+            ? !(s.teamId === payload.teamId && s.questionId === payload.questionId)
+            : !(s.teamId === payload.teamId && s.roundId === payload.roundId && !s.questionId)
         );
+        const qLabel = payload.questionSlot ? `Question ${payload.questionSlot} ` : "";
         return {
           ...prev,
           submissions: [newSub, ...filtered],
@@ -1441,7 +1484,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
             "submission",
             team?.name ?? payload.teamId,
             "participant",
-            `Submitted Round ${payload.roundId} meme “${newSub.title}”.`,
+            `Submitted Round ${payload.roundId} ${qLabel}meme “${newSub.title}”.`,
             { teamId: payload.teamId, roundId: payload.roundId }
           ),
         };
@@ -1455,6 +1498,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     async (payload: {
       teamId: string;
       roundId: RoundId;
+      questionId?: string | null;
+      questionSlot?: number | null;
       title: string;
       caption?: string;
       file?: File | null;
@@ -1467,6 +1512,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         submitMeme({
           teamId: payload.teamId,
           roundId: payload.roundId,
+          questionId: payload.questionId,
+          questionSlot: payload.questionSlot,
           title: payload.title,
           caption: payload.caption,
           imageUrl: payload.previewDataUrl,
@@ -1492,7 +1539,10 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       const ext = compressed.mimeType === "image/webp" ? "webp" : compressed.mimeType === "image/png" ? "png" : "jpg";
       const teamObj = state.teams.find((t) => t.id === payload.teamId);
       const teamCode = (teamObj?.teamCode || payload.teamId).toUpperCase();
-      const storagePath = `${user.id}/${teamCode}/round-${payload.roundId}/meme.${ext}`;
+      const folderSegment = payload.questionSlot
+        ? `round-${payload.roundId}/q-${payload.questionSlot}`
+        : `round-${payload.roundId}`;
+      const storagePath = `${user.id}/${teamCode}/${folderSegment}/meme.${ext}`;
 
       const { error: uploadErr } = await sb.storage
         .from(MEME_STORAGE_BUCKET)
@@ -1514,6 +1564,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           roundId: payload.roundId,
+          ...(payload.questionId ? { questionId: payload.questionId } : {}),
+          ...(payload.questionSlot ? { questionSlot: payload.questionSlot } : {}),
           title: payload.title,
           caption: payload.caption,
           fileName: compressed.file.name,
@@ -1527,7 +1579,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       await refreshFromServer();
       return { ok: true, compression: compressed };
     },
-    [backendMode, submitMeme, refreshFromServer]
+    [backendMode, state.teams, submitMeme, refreshFromServer]
   );
 
   const updateSubmissionStatus = useCallback(
@@ -1766,6 +1818,42 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     [backendMode, refreshFromServer, pushToast]
   );
 
+  const saveRoundQuestionsAsync = useCallback(
+    async (roundId: RoundId, action: "save_draft" | "publish", items: string[]) => {
+      if (backendMode !== "supabase") {
+        return { ok: false, error: "Supabase connection is required to manage round questions." };
+      }
+      const res = await fetch("/api/admin/questions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roundId, action, items }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.error || "Unable to save questions." };
+      }
+      if (Array.isArray(data.questions)) {
+        const mapped = (data.questions as Record<string, unknown>[]).map(mapQuestionRow);
+        setState((prev) => ({ ...prev, questions: mapped }));
+      } else {
+        await refreshFromServer();
+      }
+      pushToast({
+        title:
+          action === "publish"
+            ? `Round ${roundId} Questions Published`
+            : `Round ${roundId} Draft Saved`,
+        description:
+          action === "publish"
+            ? `Published ${items.length} ${roundId === 1 ? "themes" : "questions"} to eligible participants.`
+            : "Saved privately as a draft in Supabase.",
+        tone: "gold",
+      });
+      return { ok: true };
+    },
+    [backendMode, refreshFromServer, pushToast]
+  );
+
   const clearLocalUploads = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -1808,6 +1896,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       toggleTeamParticipation,
       markUnlockSeen,
       updateRoundConfig,
+      saveRoundQuestionsAsync,
       shortlistTeamForNextRound,
       rejectTeamInRound,
       revertTeamRoundDecision,
@@ -1848,6 +1937,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       toggleTeamParticipation,
       markUnlockSeen,
       updateRoundConfig,
+      saveRoundQuestionsAsync,
       shortlistTeamForNextRound,
       rejectTeamInRound,
       revertTeamRoundDecision,

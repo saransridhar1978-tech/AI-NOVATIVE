@@ -5,7 +5,7 @@ import { getCachedSignedUrl, setCachedSignedUrl } from "@/lib/supabase/resilienc
 import { firstZodError, submissionStatusSchema } from "@/lib/validation/schemas";
 
 const SUB_COLS =
-  "id, team_id, round_id, title, caption, storage_path, file_name, mime_type, file_size_bytes, status, submitted_at";
+  "id, team_id, round_id, question_id, question_slot, title, caption, storage_path, file_name, mime_type, file_size_bytes, status, submitted_at";
 
 /**
  * Paginated Meme Submissions Listing for Admin Gallery (Nano Compute Friendly).

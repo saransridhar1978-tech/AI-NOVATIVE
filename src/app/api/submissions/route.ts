@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const auth = await requireTeamUser();
   if (auth.error || !auth.supabase || !auth.user || !auth.team) return auth.error;
 
-  const rl = checkRateLimit(`sub:${auth.user.id}`, 12, 5 * 60_000);
+  const rl = checkRateLimit(`sub:${auth.user.id}`, 30, 5 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `Too many submission updates. Retry in ${rl.retryAfterSec}s.` },
@@ -29,13 +29,6 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const expectedPrefix = `${auth.user.id}/${auth.team.team_code}/round-${input.roundId}/`;
-  if (!input.storagePath.startsWith(expectedPrefix)) {
-    return NextResponse.json(
-      { error: "Invalid storage path ownership for this submission." },
-      { status: 403 }
-    );
-  }
 
   // Server-side round status + team eligibility checks (defense in depth alongside RLS)
   const [{ data: round }, { data: progress }] = await Promise.all([
@@ -80,31 +73,93 @@ export async function POST(request: Request) {
     );
   }
 
-  const nowIso = new Date().toISOString();
-  const { data: saved, error: upsertErr } = await auth.supabase
-    .from("submissions")
-    .upsert(
-      {
-        team_id: auth.team.id,
-        round_id: input.roundId,
-        title: input.title,
-        caption: input.caption ?? null,
-        storage_path: input.storagePath,
-        file_name: input.fileName,
-        mime_type: input.mimeType,
-        file_size_bytes: input.fileSizeBytes,
-        status: "pending",
-        submitted_at: nowIso,
-      },
-      { onConflict: "team_id,round_id" }
-    )
-    .select("*")
-    .single();
+  // Validate published question linkage when submitting per question
+  let resolvedQuestionId: string | null = null;
+  let resolvedQuestionSlot: number | null = null;
+  if (input.questionId) {
+    const { data: qRow } = await auth.supabase
+      .from("round_questions")
+      .select("id, round_id, slot_number, status")
+      .eq("id", input.questionId)
+      .maybeSingle();
 
-  if (upsertErr) {
-    return NextResponse.json({ error: upsertErr.message }, { status: 400 });
+    if (!qRow || qRow.status !== "published" || Number(qRow.round_id) !== input.roundId) {
+      return NextResponse.json(
+        { error: "Selected question is not published or does not belong to this round." },
+        { status: 403 }
+      );
+    }
+    resolvedQuestionId = String(qRow.id);
+    resolvedQuestionSlot = Number(qRow.slot_number);
   }
 
+  const expectedPrefix = resolvedQuestionSlot
+    ? `${auth.user.id}/${auth.team.team_code}/round-${input.roundId}/q-${resolvedQuestionSlot}/`
+    : `${auth.user.id}/${auth.team.team_code}/round-${input.roundId}/`;
+
+  if (!input.storagePath.startsWith(expectedPrefix)) {
+    return NextResponse.json(
+      { error: "Invalid storage path ownership for this submission." },
+      { status: 403 }
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const payload = {
+    team_id: auth.team.id,
+    round_id: input.roundId,
+    question_id: resolvedQuestionId,
+    question_slot: resolvedQuestionSlot,
+    title: input.title,
+    caption: input.caption ?? null,
+    storage_path: input.storagePath,
+    file_name: input.fileName,
+    mime_type: input.mimeType,
+    file_size_bytes: input.fileSizeBytes,
+    status: "pending",
+    submitted_at: nowIso,
+  };
+
+  let saved: Record<string, unknown> | null = null;
+  let upsertErr: { message: string } | null = null;
+
+  if (resolvedQuestionId) {
+    const res = await auth.supabase
+      .from("submissions")
+      .upsert(payload, { onConflict: "team_id,question_id" })
+      .select("*")
+      .single();
+    saved = (res.data as Record<string, unknown> | null) ?? null;
+    upsertErr = res.error;
+  } else {
+    const { data: existing } = await auth.supabase
+      .from("submissions")
+      .select("id")
+      .eq("team_id", auth.team.id)
+      .eq("round_id", input.roundId)
+      .is("question_id", null)
+      .maybeSingle();
+
+    const res = existing
+      ? await auth.supabase
+          .from("submissions")
+          .update(payload)
+          .eq("id", existing.id)
+          .select("*")
+          .single()
+      : await auth.supabase.from("submissions").insert(payload).select("*").single();
+    saved = (res.data as Record<string, unknown> | null) ?? null;
+    upsertErr = res.error;
+  }
+
+  if (upsertErr || !saved) {
+    return NextResponse.json(
+      { error: upsertErr?.message ?? "Unable to save submission." },
+      { status: 400 }
+    );
+  }
+
+  const label = resolvedQuestionSlot ? `Question ${resolvedQuestionSlot} ` : "";
   await auth.supabase.from("activity_logs").insert({
     category: "submission",
     actor_name: auth.team.name,
@@ -112,7 +167,7 @@ export async function POST(request: Request) {
     actor_user_id: auth.user.id,
     team_id: auth.team.id,
     round_id: input.roundId,
-    message: `Submitted Round ${input.roundId} meme “${input.title}”.`,
+    message: `Submitted Round ${input.roundId} ${label}meme “${input.title}”.`,
   });
 
   invalidateSignedUrl(input.storagePath);

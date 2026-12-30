@@ -219,7 +219,7 @@ export default function ParticipantDashboardPage() {
                 <span>Participant Portal</span>
               </span>
               <span className="rounded-full border border-gold-500/25 bg-charcoal-950/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-200">
-                {teamSubmissions.length} / 3 Rounds Submitted
+                {teamSubmissions.length} Meme{teamSubmissions.length === 1 ? "" : "s"} Submitted
               </span>
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-[0.06em] gold-gradient-text sm:text-4xl">
@@ -331,6 +331,20 @@ export default function ParticipantDashboardPage() {
                   }
                   onOpen={handleOpenRound}
                   score={getTeamScoreForRound(roundId)}
+                  publishedQuestionCount={
+                    state.questions.filter(
+                      (q) => q.roundId === roundId && q.status === "published"
+                    ).length
+                  }
+                  submittedQuestionCount={
+                    state.questions
+                      .filter((q) => q.roundId === roundId && q.status === "published")
+                      .filter((q) =>
+                        teamSubmissions.some(
+                          (s) => s.roundId === roundId && s.questionId === q.id
+                        )
+                      ).length
+                  }
                 />
               );
             })}
@@ -464,7 +478,7 @@ export default function ParticipantDashboardPage() {
               </p>
             </div>
             <span className="rounded-full border border-gold-500/25 bg-purple-900/40 px-3 py-1 text-xs text-gold-300">
-              {teamSubmissions.length} / 3 Submitted
+              {teamSubmissions.length} Total Submitted
             </span>
           </div>
 
@@ -481,7 +495,11 @@ export default function ParticipantDashboardPage() {
               {teamSubmissions.map((sub) => (
                 <div
                   key={sub.id}
-                  onClick={() => handleOpenRound(sub.roundId)}
+                  onClick={() =>
+                    sub.questionSlot
+                      ? router.push(`/rounds/${sub.roundId}/questions/${sub.questionSlot}`)
+                      : handleOpenRound(sub.roundId)
+                  }
                   className="crystal-panel group cursor-pointer overflow-hidden rounded-2xl transition-all hover:border-gold-400/60"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-charcoal-950">
@@ -505,6 +523,7 @@ export default function ParticipantDashboardPage() {
                   <div className="p-4">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-300">
                       Round {sub.roundId}
+                      {sub.questionSlot ? ` · Question ${sub.questionSlot}` : ""}
                     </p>
                     <p className="mt-1 truncate font-serif text-lg font-semibold text-purple-100">
                       {sub.title}
