@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { ArrowLeft, Lock, ScrollText, Sparkles } from "lucide-react";
+import { ArrowLeft, ScrollText, Sparkles } from "lucide-react";
 import { useDemoStore } from "@/context/DemoStoreContext";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { CountdownTimer } from "@/components/ui/CountdownTimer";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RoundQuestionsPanel } from "@/components/rounds/RoundQuestionsPanel";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, getEffectiveRoundState } from "@/lib/utils";
 import type { RoundId } from "@/types/competition";
 
 const CrystalBackdrop = dynamic(
@@ -29,7 +29,7 @@ export default function RoundQuestionsOverviewPage({
   const validRoundId: RoundId = parsedId === 2 ? 2 : parsedId === 3 ? 3 : 1;
 
   const router = useRouter();
-  const { state, hydrated, currentTeam, getRemainingSeconds } = useDemoStore();
+  const { state, hydrated, currentTeam, getRemainingSeconds, getServerNowMs } = useDemoStore();
 
   useEffect(() => {
     if (hydrated && !currentTeam && state.session.role === "guest") {
@@ -65,11 +65,7 @@ export default function RoundQuestionsOverviewPage({
   const round = state.rounds[validRoundId];
   const timer = state.timers[validRoundId];
   const remaining = getRemainingSeconds(validRoundId);
-
-  const isLocked = team.roundProgress[validRoundId] === "locked" && teamSubmissions.length === 0;
-  const deadlineMs = round.deadlineIso ? new Date(round.deadlineIso).getTime() : NaN;
-  const isPastDeadline = !Number.isNaN(deadlineMs) && Date.now() > deadlineMs;
-  const isClosed = !round.enabled || round.status !== "open" || isPastDeadline;
+  const effective = getEffectiveRoundState(round, timer, getServerNowMs());
 
   const legacySub = teamSubmissions.find((s) => !s.questionId);
 
@@ -102,7 +98,7 @@ export default function RoundQuestionsOverviewPage({
             roundTitle={round.title}
             remainingSeconds={remaining}
             durationSeconds={timer.durationSeconds}
-            status={timer.status}
+            status={effective.phase === "closed" ? "completed" : timer.status}
             compact
           />
         </div>
@@ -122,23 +118,19 @@ export default function RoundQuestionsOverviewPage({
               </span>
               <StatusBadge
                 variant={
-                  isLocked
-                    ? "locked"
-                    : isClosed
+                  effective.phase === "closed"
                     ? "closed"
+                    : effective.phase === "not_started"
+                    ? "waiting"
                     : teamSubmissions.length > 0
                     ? "submitted"
                     : "available"
                 }
                 label={
-                  isLocked
-                    ? "Locked"
-                    : isPastDeadline
-                    ? "Deadline Passed"
-                    : isClosed
+                  effective.phase === "closed"
                     ? "Closed"
-                    : teamSubmissions.length > 0
-                    ? "In Progress"
+                    : effective.phase === "not_started"
+                    ? "Not Started"
                     : "Open"
                 }
               />
@@ -161,72 +153,55 @@ export default function RoundQuestionsOverviewPage({
             <span className="h-7 w-px bg-gold-500/20" />
             <div>
               <span className="block text-[10px] uppercase tracking-[0.18em] text-purple-300">
-                Deadline
+                Access
               </span>
               <span className="font-medium text-purple-100">
-                {round.deadlineIso ? formatDateTime(round.deadlineIso) : "To be announced"}
+                {effective.phase === "open"
+                  ? "Open to All Teams"
+                  : effective.phase === "closed"
+                  ? "Submissions Closed"
+                  : "Awaiting Start"}
               </span>
             </div>
           </div>
         </motion.div>
 
-        {isLocked ? (
-          <div className="crystal-panel-strong rounded-[2rem] p-10 text-center">
-            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-gold-500/40 bg-purple-900/55 text-gold-300">
-              <Lock className="h-9 w-9" />
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+          <RoundQuestionsPanel
+            roundId={validRoundId}
+            questions={state.questions}
+            submissions={teamSubmissions}
+            roundPhase={effective.phase}
+            statusBanner={effective.statusBanner}
+          />
+
+          {legacySub && (
+            <div className="crystal-panel mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 text-xs">
+              <div>
+                <p className="font-semibold uppercase tracking-[0.16em] text-gold-300">
+                  Prior Round Entry Recorded
+                </p>
+                <p className="mt-1 text-purple-100">
+                  “{legacySub.title}” · {formatDateTime(legacySub.submittedAt)}
+                </p>
+              </div>
+              <StatusBadge variant={legacySub.status} />
             </div>
-            <h2 className="font-display text-2xl font-semibold text-gold-200">
-              This Round Is Currently Locked
-            </h2>
-            <p className="mx-auto mt-3 max-w-md text-sm text-purple-200">
-              Complete Round {validRoundId - 1} and wait for the administration panel to shortlist
-              your team before viewing questions and uploading to {round.title}.
+          )}
+
+          {/* Competition Instructions Crystal Card */}
+          <div className="crystal-panel rounded-3xl p-6">
+            <div className="mb-3 flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-gold-300">
+              <ScrollText className="h-4 w-4" />
+              <span>Competition Instructions</span>
+            </div>
+            <p className="text-sm leading-relaxed text-purple-200/90">{round.instructions}</p>
+            <p className="mt-4 border-t border-gold-500/15 pt-3 text-[11px] text-purple-300">
+              Each question has its own independent meme submission. Uploading a meme for one
+              question never overwrites or marks another question as submitted.
             </p>
-            <Link
-              href="/dashboard"
-              className="crystal-btn-gold mt-7 h-11 px-7 text-xs uppercase tracking-[0.2em]"
-            >
-              Return to Dashboard
-            </Link>
           </div>
-        ) : (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-            <RoundQuestionsPanel
-              roundId={validRoundId}
-              questions={state.questions}
-              submissions={teamSubmissions}
-              isClosed={isClosed}
-              isPastDeadline={isPastDeadline}
-            />
-
-            {legacySub && (
-              <div className="crystal-panel mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 text-xs">
-                <div>
-                  <p className="font-semibold uppercase tracking-[0.16em] text-gold-300">
-                    Prior Round Entry Recorded
-                  </p>
-                  <p className="mt-1 text-purple-100">
-                    “{legacySub.title}” · {formatDateTime(legacySub.submittedAt)}
-                  </p>
-                </div>
-                <StatusBadge variant={legacySub.status} />
-              </div>
-            )}
-
-            {/* Competition Instructions Crystal Card */}
-            <div className="crystal-panel rounded-3xl p-6">
-              <div className="mb-3 flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.22em] text-gold-300">
-                <ScrollText className="h-4 w-4" />
-                <span>Competition Instructions</span>
-              </div>
-              <p className="text-sm leading-relaxed text-purple-200/90">{round.instructions}</p>
-              <p className="mt-4 border-t border-gold-500/15 pt-3 text-[11px] text-purple-300">
-                Each question has its own independent meme submission. Uploading a meme for one
-                question never overwrites or marks another question as submitted.
-              </p>
-            </div>
-          </motion.div>
-        )}
+        </motion.div>
       </main>
     </div>
   );

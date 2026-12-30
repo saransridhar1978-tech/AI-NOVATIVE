@@ -237,7 +237,7 @@ export default function MemeSubmissionsGalleryPage() {
             publishedQuestions.map((question) => {
               const qSubs = filtered.filter((s) => s.questionId === question.id);
               const eligibleTeams = state.teams.filter(
-                (t) => t.roundProgress[question.roundId] !== "locked"
+                (t) => t.registrationStatus === "active"
               );
               const qText = query.trim().toLowerCase();
               const visibleTeams = eligibleTeams.filter((t) => {

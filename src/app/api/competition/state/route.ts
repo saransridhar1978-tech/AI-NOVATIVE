@@ -8,6 +8,7 @@ import {
   setCachedValue,
   withTransientRetry,
 } from "@/lib/supabase/resilience";
+import { syncExpiredRoundsIfNeeded, type TimerRowLike } from "@/lib/supabase/serverTimerSync";
 
 const SIGNED_URL_TTL_SECONDS = 3600; // 1 hour TTL
 const SIGNED_URL_CACHE_MS = 45 * 60_000; // Refresh cache 15m before expiry
@@ -15,7 +16,8 @@ const PUBLIC_CACHE_MS = 5_000; // 5s collapse window for 200 concurrent burst re
 
 const ROUND_COLS =
   "id, code, title, subtitle, theme_description, artwork_path, artwork_caption, status, enabled, instructions, deadline_at, max_file_size_mb";
-const TIMER_COLS = "round_id, duration_seconds, remaining_seconds, status, last_started_at, updated_at";
+const TIMER_COLS =
+  "round_id, duration_seconds, remaining_seconds, status, started_at, last_started_at, ends_at, updated_at";
 const SETTINGS_COLS =
   "id, results_published, winner_team_id, active_broadcast_round, announcement_banner, platform_tagline, reduced_motion_default, particles_default";
 const ADMIN_COLS =
@@ -98,7 +100,22 @@ export async function GET(request: Request) {
 
   let meta: PublicMetadata;
   if (cachedPublic) {
-    meta = cachedPublic;
+    const expiredNow = await syncExpiredRoundsIfNeeded(cachedPublic.timers as TimerRowLike[]);
+    if (!expiredNow) {
+      meta = cachedPublic;
+    } else {
+      const [roundsRes, timersRes, settingsRes] = await Promise.all([
+        supabase.from("rounds").select(ROUND_COLS).order("id", { ascending: true }),
+        supabase.from("timers").select(TIMER_COLS).order("round_id", { ascending: true }),
+        supabase.from("competition_settings").select(SETTINGS_COLS).eq("id", 1).maybeSingle(),
+      ]);
+      meta = {
+        rounds: roundsRes.data ?? cachedPublic.rounds,
+        timers: timersRes.data ?? cachedPublic.timers,
+        settings: (settingsRes.data as Record<string, unknown> | null) ?? cachedPublic.settings,
+      };
+      setCachedValue("public:competition_meta", meta, PUBLIC_CACHE_MS);
+    }
   } else {
     try {
       if (!publicMetaInFlight) {
@@ -116,9 +133,20 @@ export async function GET(request: Request) {
                 "Failed to load competition state."
             );
           }
+          let roundsData = roundsRes.data ?? [];
+          let timersData = timersRes.data ?? [];
+          const closedExpired = await syncExpiredRoundsIfNeeded(timersData as TimerRowLike[]);
+          if (closedExpired) {
+            const [rFresh, tFresh] = await Promise.all([
+              supabase.from("rounds").select(ROUND_COLS).order("id", { ascending: true }),
+              supabase.from("timers").select(TIMER_COLS).order("round_id", { ascending: true }),
+            ]);
+            if (rFresh.data) roundsData = rFresh.data;
+            if (tFresh.data) timersData = tFresh.data;
+          }
           const built: PublicMetadata = {
-            rounds: roundsRes.data ?? [],
-            timers: timersRes.data ?? [],
+            rounds: roundsData,
+            timers: timersData,
             settings: (settingsRes.data as Record<string, unknown> | null) ?? null,
           };
           setCachedValue("public:competition_meta", built, PUBLIC_CACHE_MS);
@@ -136,6 +164,8 @@ export async function GET(request: Request) {
     }
   }
 
+  const serverTime = new Date().toISOString();
+
   const userId = claimsRes.data?.claims?.sub ? String(claimsRes.data.claims.sub) : null;
   if (!userId) {
     return NextResponse.json(
@@ -143,6 +173,7 @@ export async function GET(request: Request) {
         mode: "supabase",
         configured: true,
         role: "guest",
+        serverTime,
         ...meta,
       },
       { headers: { "Cache-Control": "public, max-age=5, stale-while-revalidate=10" } }
@@ -185,6 +216,7 @@ export async function GET(request: Request) {
         mode: "supabase",
         configured: true,
         role: "admin",
+        serverTime,
         currentAdmin: adminProfile,
         ...meta,
         teams: teamsRes.data ?? [],
@@ -211,7 +243,7 @@ export async function GET(request: Request) {
 
   if (!team) {
     return NextResponse.json(
-      { mode: "supabase", configured: true, role: "guest", ...meta },
+      { mode: "supabase", configured: true, role: "guest", serverTime, ...meta },
       { headers: { "Cache-Control": "private, max-age=5" } }
     );
   }
@@ -245,6 +277,7 @@ export async function GET(request: Request) {
       mode: "supabase",
       configured: true,
       role: "participant",
+      serverTime,
       currentTeam: team,
       ...meta,
       progress: shortlistsRes.data ?? [],

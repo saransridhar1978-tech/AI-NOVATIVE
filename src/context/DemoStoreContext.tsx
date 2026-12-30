@@ -59,6 +59,7 @@ interface DemoStoreContextValue {
   currentTeam: Team | null;
   currentAdmin: AdminAccount | null;
   getRemainingSeconds: (roundId: RoundId) => number;
+  getServerNowMs: () => number;
 
   // Auth (live Supabase when configured, preview simulation otherwise)
   loginParticipant: (email: string) => { ok: boolean; error?: string; team?: Team };
@@ -90,6 +91,11 @@ interface DemoStoreContextValue {
 
   // Round Management
   updateRoundConfig: (roundId: RoundId, patch: Partial<RoundConfig>, logMessage?: string) => void;
+  startRoundAsync: (
+    roundId: RoundId,
+    durationSeconds?: number
+  ) => Promise<{ ok: boolean; error?: string }>;
+  closeRoundAsync: (roundId: RoundId) => Promise<{ ok: boolean; error?: string }>;
   saveRoundQuestionsAsync: (
     roundId: RoundId,
     action: "save_draft" | "publish",
@@ -186,11 +192,13 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [backendMode, setBackendMode] = useState<"preview" | "supabase">("preview");
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState<number>(0);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const skipBroadcastRef = useRef(false);
   const inFlightRefreshRef = useRef<Promise<void> | null>(null);
   const realtimeChannelKeyRef = useRef<string | null>(null);
+  const expirySyncFiredRef = useRef<Set<string>>(new Set());
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -210,6 +218,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setBackendMode("supabase");
+    if (typeof payload.serverTime === "string") {
+      const serverMs = new Date(payload.serverTime).getTime();
+      if (!Number.isNaN(serverMs)) {
+        setServerClockOffsetMs(serverMs - Date.now());
+      }
+    }
     setState((prev) => {
       const roundsArr = Array.isArray(payload.rounds) ? payload.rounds : [];
       const timersArr = Array.isArray(payload.timers) ? payload.timers : [];
@@ -640,6 +654,24 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(interval);
   }, []);
 
+  // Auto-trigger server-side expiration check when a running timer reaches zero (Supabase mode)
+  useEffect(() => {
+    if (!hydrated || backendMode !== "supabase") return;
+    const serverNow = nowTick + serverClockOffsetMs;
+    const roundIds: RoundId[] = [1, 2, 3];
+    for (const id of roundIds) {
+      const t = state.timers[id];
+      if (t.status === "running" && t.endsAt && serverNow >= t.endsAt) {
+        const key = `${id}:${t.endsAt}`;
+        if (!expirySyncFiredRef.current.has(key)) {
+          expirySyncFiredRef.current.add(key);
+          // Jitter prevents 200 concurrent clients from slamming /api/competition/state simultaneously
+          window.setTimeout(() => void refreshFromServer(), 200 + Math.random() * 900);
+        }
+      }
+    }
+  }, [nowTick, serverClockOffsetMs, hydrated, backendMode, state.timers, refreshFromServer]);
+
   // Auto-complete timer locally in preview mode
   useEffect(() => {
     if (!hydrated || backendMode === "supabase") return;
@@ -698,17 +730,27 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       ...prev.activities,
     ].slice(0, 80);
 
+  const getServerNowMs = useCallback(
+    () => nowTick + serverClockOffsetMs,
+    [nowTick, serverClockOffsetMs]
+  );
+
   const getRemainingSeconds = useCallback(
     (roundId: RoundId) => {
       const t: RoundTimer = state.timers[roundId];
       if (!t) return 0;
-      if (t.status === "running" && t.lastStartedAt !== null) {
-        const elapsed = Math.floor(Math.max(0, nowTick - t.lastStartedAt) / 1000);
-        return Math.max(0, t.remainingSeconds - elapsed);
+      if (t.status === "running") {
+        if (t.endsAt) {
+          return Math.max(0, Math.ceil((t.endsAt - (nowTick + serverClockOffsetMs)) / 1000));
+        }
+        if (t.lastStartedAt !== null) {
+          const elapsed = Math.floor(Math.max(0, nowTick + serverClockOffsetMs - t.lastStartedAt) / 1000);
+          return Math.max(0, t.remainingSeconds - elapsed);
+        }
       }
       return Math.max(0, t.remainingSeconds);
     },
-    [state.timers, nowTick]
+    [state.timers, nowTick, serverClockOffsetMs]
   );
 
   const currentTeam = useMemo(() => {
@@ -1115,7 +1157,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
             status: patch.status,
             enabled: patch.enabled,
             instructions: patch.instructions,
-            deadlineAt: patch.deadlineIso,
+            deadlineAt: patch.deadlineIso === "" ? null : patch.deadlineIso,
           }),
         }).then(async (res) => {
           if (!res.ok) {
@@ -1818,6 +1860,61 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     [backendMode, refreshFromServer, pushToast]
   );
 
+  const startRoundAsync = useCallback(
+    async (roundId: RoundId, durationSeconds?: number) => {
+      if (backendMode !== "supabase") {
+        return { ok: false, error: "Supabase connection is required to start a round." };
+      }
+      const res = await fetch("/api/admin/rounds", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roundId,
+          action: "start_round",
+          ...(durationSeconds ? { durationSeconds } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.error || `Unable to start Round ${roundId}.` };
+      }
+      expirySyncFiredRef.current.clear();
+      await refreshFromServer();
+      pushToast({
+        title: `Round ${roundId} Started`,
+        description: "Open to all registered teams with the official server countdown running.",
+        tone: "gold",
+      });
+      return { ok: true };
+    },
+    [backendMode, refreshFromServer, pushToast]
+  );
+
+  const closeRoundAsync = useCallback(
+    async (roundId: RoundId) => {
+      if (backendMode !== "supabase") {
+        return { ok: false, error: "Supabase connection is required to close a round." };
+      }
+      const res = await fetch("/api/admin/rounds", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roundId, action: "close_round" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data.error || `Unable to close Round ${roundId}.` };
+      }
+      await refreshFromServer();
+      pushToast({
+        title: `Round ${roundId} Closed`,
+        description: "New submissions are closed; all existing entries are preserved.",
+        tone: "purple",
+      });
+      return { ok: true };
+    },
+    [backendMode, refreshFromServer, pushToast]
+  );
+
   const saveRoundQuestionsAsync = useCallback(
     async (roundId: RoundId, action: "save_draft" | "publish", items: string[]) => {
       if (backendMode !== "supabase") {
@@ -1884,6 +1981,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       currentTeam,
       currentAdmin,
       getRemainingSeconds,
+      getServerNowMs,
       loginParticipant,
       loginParticipantAsync,
       registerTeam,
@@ -1896,6 +1994,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       toggleTeamParticipation,
       markUnlockSeen,
       updateRoundConfig,
+      startRoundAsync,
+      closeRoundAsync,
       saveRoundQuestionsAsync,
       shortlistTeamForNextRound,
       rejectTeamInRound,
@@ -1925,6 +2025,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       currentTeam,
       currentAdmin,
       getRemainingSeconds,
+      getServerNowMs,
       loginParticipant,
       loginParticipantAsync,
       registerTeam,
@@ -1937,6 +2038,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       toggleTeamParticipation,
       markUnlockSeen,
       updateRoundConfig,
+      startRoundAsync,
+      closeRoundAsync,
       saveRoundQuestionsAsync,
       shortlistTeamForNextRound,
       rejectTeamInRound,

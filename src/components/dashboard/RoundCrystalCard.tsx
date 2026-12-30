@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { ArrowRight, CheckCircle2, Lock, Sparkles } from "lucide-react";
 import { CrystalTiltCard } from "@/components/ui/CrystalTiltCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { cn } from "@/lib/utils";
+import { cn, type EffectiveRoundState } from "@/lib/utils";
 import type { ParticipantRoundState, RoundConfig, RoundId } from "@/types/competition";
 
 const RoundCrystalScene = dynamic(
@@ -23,6 +23,7 @@ interface RoundCrystalCardProps {
   onUnlockComplete?: () => void;
   onOpen: (roundId: RoundId) => void;
   score?: number | null;
+  roundPhase?: EffectiveRoundState;
   publishedQuestionCount?: number;
   submittedQuestionCount?: number;
 }
@@ -30,6 +31,7 @@ interface RoundCrystalCardProps {
 export function RoundCrystalCard({
   round,
   visualState,
+  roundPhase,
   shortlistedForNext = false,
   shouldPlayUnlock = false,
   reducedMotion = false,
@@ -55,27 +57,23 @@ export function RoundCrystalCard({
     };
   }, [shouldPlayUnlock, onUnlockComplete]);
 
-  const isLocked = visualState === "locked";
-  const isAvailable = visualState === "available";
+  const isLocked = roundPhase ? false : visualState === "locked";
+  const isAvailable = roundPhase ? roundPhase === "open" && visualState !== "submitted" : visualState === "available";
   const isSubmitted = visualState === "submitted";
-  const isCompleted = visualState === "completed";
+  const isCompleted = roundPhase ? roundPhase === "closed" : visualState === "completed";
 
-  const statusNote = isLocked
-    ? round.id === 2
-      ? "Requires Round 1 submission & admin shortlisting."
-      : "Requires Round 2 submission & admin shortlisting."
-    : isSubmitted
-    ? shortlistedForNext
-      ? "Shortlisted! Next round has been unlocked."
-      : "Submission received. Awaiting jury review."
-    : isCompleted
-    ? "Round concluded. View your recorded entry."
-    : round.status !== "open" || !round.enabled
-    ? "Currently closed by administrator."
-    : "Open for submission. Enter the atelier.";
+  const statusNote =
+    roundPhase === "closed"
+      ? "ROUND ENDED – SUBMISSIONS CLOSED"
+      : roundPhase === "not_started"
+      ? "Round not started yet. View published questions while awaiting admin start."
+      : isSubmitted
+      ? shortlistedForNext
+        ? "Shortlisted! Entries recorded."
+        : "Submission received. Click to view or update while round is open."
+      : "Open for all registered teams. Click to view questions and submit memes.";
 
-  const canEnter =
-    (!isLocked && round.enabled && round.status === "open") || isSubmitted || isCompleted;
+  const canEnter = true;
 
   return (
     <motion.div
@@ -138,8 +136,24 @@ export function RoundCrystalCard({
               {round.code}
             </span>
             <StatusBadge
-              variant={shortlistedForNext ? "shortlisted" : visualState}
-              label={shortlistedForNext ? "Shortlisted" : visualState}
+              variant={
+                roundPhase === "closed"
+                  ? "closed"
+                  : roundPhase === "not_started"
+                  ? "waiting"
+                  : shortlistedForNext
+                  ? "shortlisted"
+                  : visualState
+              }
+              label={
+                roundPhase === "closed"
+                  ? "Closed"
+                  : roundPhase === "not_started"
+                  ? "Not Started"
+                  : shortlistedForNext
+                  ? "Shortlisted"
+                  : visualState
+              }
             />
           </div>
 
@@ -230,15 +244,13 @@ export function RoundCrystalCard({
                     : "crystal-btn-glass"
                 )}
               >
-                <span>
-                  {isLocked
-                    ? "Awaiting Shortlist"
+                <span className="text-[11px]">
+                  {roundPhase === "closed"
+                    ? "Review Submissions"
+                    : roundPhase === "not_started"
+                    ? "View Questions"
                     : isSubmitted
-                    ? "View / Update Submission"
-                    : isCompleted
-                    ? "View Submission"
-                    : round.status !== "open" || !round.enabled
-                    ? "Round Closed"
+                    ? "View / Update Memes"
                     : `Enter Round ${round.id}`}
                 </span>
                 {canEnter && <ArrowRight className="h-3.5 w-3.5" />}

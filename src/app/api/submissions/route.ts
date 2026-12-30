@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireTeamUser } from "@/lib/supabase/authGuard";
 import { MEME_STORAGE_BUCKET } from "@/lib/supabase/env";
 import { checkRateLimit, invalidateSignedUrl, setCachedSignedUrl } from "@/lib/supabase/resilience";
+import { syncExpiredRoundsIfNeeded } from "@/lib/supabase/serverTimerSync";
 import { firstZodError, submissionMetadataSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
@@ -30,39 +31,54 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
 
-  // Server-side round status + team eligibility checks (defense in depth alongside RLS)
-  const [{ data: round }, { data: progress }] = await Promise.all([
+  // Authoritative server-side round + timer check (NO shortlist lock, NO expired-deadline block).
+  const [{ data: round }, { data: timer }] = await Promise.all([
     auth.supabase
       .from("rounds")
-      .select("id, enabled, status, max_file_size_mb, deadline_at")
+      .select("id, enabled, status, max_file_size_mb")
       .eq("id", input.roundId)
       .single(),
     auth.supabase
-      .from("shortlists")
-      .select("status")
-      .eq("team_id", auth.team.id)
+      .from("timers")
+      .select("round_id, status, ends_at")
       .eq("round_id", input.roundId)
       .single(),
   ]);
 
-  if (!round || !round.enabled || round.status !== "open") {
+  if (!round || !timer) {
+    return NextResponse.json({ error: `Round ${input.roundId} not found.` }, { status: 404 });
+  }
+
+  // Automatically close round server-side if its timer has reached zero
+  const closedByExpiry = await syncExpiredRoundsIfNeeded([timer]);
+  if (closedByExpiry) {
     return NextResponse.json(
-      { error: `Round ${input.roundId} is currently closed.` },
+      { error: "ROUND ENDED – SUBMISSIONS CLOSED" },
       { status: 409 }
     );
   }
 
-  if (round.deadline_at && Date.now() > new Date(round.deadline_at).getTime()) {
+  const endsAtMs = timer.ends_at ? new Date(timer.ends_at).getTime() : NaN;
+  const isExpired =
+    timer.status === "completed" ||
+    (timer.status === "running" && !Number.isNaN(endsAtMs) && Date.now() >= endsAtMs);
+
+  if (!round.enabled || round.status !== "open" || isExpired) {
     return NextResponse.json(
-      { error: `Round ${input.roundId} submission deadline has passed.` },
+      { error: "ROUND ENDED – SUBMISSIONS CLOSED" },
       { status: 409 }
     );
   }
 
-  if (!progress || !["eligible", "submitted"].includes(progress.status)) {
+  if (timer.status !== "running" || Number.isNaN(endsAtMs)) {
     return NextResponse.json(
-      { error: `Your team is not currently eligible to submit to Round ${input.roundId}.` },
-      { status: 403 }
+      {
+        error:
+          timer.status === "paused"
+            ? `Round ${input.roundId} is temporarily paused by the administrator.`
+            : `Round ${input.roundId} has not been started yet.`,
+      },
+      { status: 409 }
     );
   }
 
@@ -153,9 +169,11 @@ export async function POST(request: Request) {
   }
 
   if (upsertErr || !saved) {
+    const msg = upsertErr?.message ?? "Unable to save submission.";
+    const isRlsExpired = /row-level security/i.test(msg);
     return NextResponse.json(
-      { error: upsertErr?.message ?? "Unable to save submission." },
-      { status: 400 }
+      { error: isRlsExpired ? "ROUND ENDED – SUBMISSIONS CLOSED" : msg },
+      { status: isRlsExpired ? 409 : 400 }
     );
   }
 

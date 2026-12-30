@@ -23,7 +23,7 @@ import { CountdownTimer } from "@/components/ui/CountdownTimer";
 import { FloatingLabelInput } from "@/components/ui/FloatingLabelInput";
 import { ConfirmCrystalModal } from "@/components/ui/CrystalModal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, getEffectiveRoundState } from "@/lib/utils";
 import type { RoundId } from "@/types/competition";
 
 const CrystalBackdrop = dynamic(
@@ -52,6 +52,7 @@ export default function QuestionSubmissionPage({
     hydrated,
     currentTeam,
     getRemainingSeconds,
+    getServerNowMs,
     submitMemeWithStorageAsync,
     pushToast,
   } = useDemoStore();
@@ -214,10 +215,10 @@ export default function QuestionSubmissionPage({
   const team = currentTeam;
   const teamCodeDisplay = team.teamCode ?? team.id;
 
-  const isLocked = team.roundProgress[validRoundId] === "locked" && !existingSub;
-  const deadlineMs = round.deadlineIso ? new Date(round.deadlineIso).getTime() : NaN;
-  const isPastDeadline = !Number.isNaN(deadlineMs) && Date.now() > deadlineMs;
-  const isClosed = !round.enabled || round.status !== "open" || isPastDeadline;
+  const effective = getEffectiveRoundState(round, timer, getServerNowMs());
+  const isLocked = false;
+  const isClosed = !effective.canSubmit;
+  const isEnded = effective.phase === "closed";
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -233,11 +234,7 @@ export default function QuestionSubmissionPage({
       return;
     }
     if (isClosed) {
-      setUploadError(
-        isPastDeadline
-          ? `Round ${validRoundId} submission deadline has passed.`
-          : `Round ${validRoundId} is currently closed.`
-      );
+      setUploadError(effective.statusBanner ?? "Submissions are currently closed.");
       return;
     }
     if (!previewUrl || !fileMeta) {
@@ -322,7 +319,7 @@ export default function QuestionSubmissionPage({
             roundTitle={round.title}
             remainingSeconds={remaining}
             durationSeconds={timer.durationSeconds}
-            status={timer.status}
+            status={isEnded ? "completed" : timer.status}
             compact
           />
         </div>
@@ -389,8 +386,8 @@ export default function QuestionSubmissionPage({
                     />
                     {isClosed && (
                       <StatusBadge
-                        variant="closed"
-                        label={isPastDeadline ? "Deadline Passed" : "Closed"}
+                        variant={isEnded ? "closed" : "waiting"}
+                        label={isEnded ? "ROUND ENDED – SUBMISSIONS CLOSED" : "Not Started"}
                       />
                     )}
                   </div>
@@ -407,10 +404,14 @@ export default function QuestionSubmissionPage({
                     {team.name} ({teamCodeDisplay})
                   </span>
                   <span className="mt-2 block text-[10px] uppercase tracking-[0.18em] text-purple-300">
-                    Deadline
+                    Round Status
                   </span>
                   <span className="font-medium text-purple-100">
-                    {round.deadlineIso ? formatDateTime(round.deadlineIso) : "To be announced"}
+                    {effective.phase === "open"
+                      ? "Open – Live"
+                      : isEnded
+                      ? "Closed"
+                      : "Not Started"}
                   </span>
                 </div>
               </div>
@@ -662,10 +663,10 @@ export default function QuestionSubmissionPage({
                           <span>
                             {submittingFinal
                               ? "Compressing & Uploading..."
-                              : isPastDeadline
-                              ? "Deadline Passed"
+                              : isEnded
+                              ? "ROUND ENDED – SUBMISSIONS CLOSED"
                               : isClosed
-                              ? "Round Closed by Admin"
+                              ? "Round Not Started"
                               : existingSub
                               ? "Update Meme"
                               : "Submit Meme"}

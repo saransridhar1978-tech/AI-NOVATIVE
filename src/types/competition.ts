@@ -61,6 +61,9 @@ export interface RoundTimer {
   status: TimerStatus;
   /** Timestamp (ms) when timer last transitioned to running — ready for server sync */
   lastStartedAt: number | null;
+  /** Persistent server-authoritative round start & end timestamps (ms) */
+  startedAt?: number | null;
+  endsAt?: number | null;
   updatedAt: string;
 }
 

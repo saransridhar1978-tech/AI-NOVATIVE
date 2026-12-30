@@ -2,25 +2,25 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, FileText, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, FileText, Lock, Sparkles } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, type EffectiveRoundState } from "@/lib/utils";
 import type { MemeSubmission, RoundId, RoundQuestion } from "@/types/competition";
 
 interface RoundQuestionsPanelProps {
   roundId: RoundId;
   questions: RoundQuestion[];
   submissions: MemeSubmission[];
-  isClosed: boolean;
-  isPastDeadline: boolean;
+  roundPhase: EffectiveRoundState;
+  statusBanner?: string | null;
 }
 
 export function RoundQuestionsPanel({
   roundId,
   questions,
   submissions,
-  isClosed,
-  isPastDeadline,
+  roundPhase,
+  statusBanner,
 }: RoundQuestionsPanelProps) {
   const published = questions
     .filter((q) => q.roundId === roundId && q.status === "published")
@@ -37,6 +37,9 @@ export function RoundQuestionsPanel({
   const submittedCount = published.filter((q) =>
     submissions.some((s) => s.roundId === roundId && s.questionId === q.id)
   ).length;
+
+  const isClosed = roundPhase === "closed";
+  const isOpen = roundPhase === "open";
 
   return (
     <section className="mb-8">
@@ -58,6 +61,20 @@ export function RoundQuestionsPanel({
           </span>
         </div>
       </div>
+
+      {statusBanner && (
+        <div
+          className={cn(
+            "mb-5 flex items-center justify-center gap-2.5 rounded-2xl border px-5 py-3.5 text-center font-display text-xs font-semibold uppercase tracking-[0.22em]",
+            isClosed
+              ? "border-gold-500/50 bg-purple-900/55 text-gold-200"
+              : "border-purple-300/35 bg-charcoal-950/60 text-purple-200"
+          )}
+        >
+          <Lock className="h-4 w-4 text-gold-300" />
+          <span>{statusBanner}</span>
+        </div>
+      )}
 
       {published.length === 0 ? (
         <div className="crystal-panel-strong rounded-[2rem] border border-dashed border-gold-500/35 px-6 py-14 text-center">
@@ -137,11 +154,11 @@ export function RoundQuestionsPanel({
                       <>
                         <Clock className="h-3.5 w-3.5 text-purple-300" />
                         <span>
-                          {isPastDeadline
-                            ? "Submission deadline has passed."
-                            : isClosed
-                            ? "Round is currently closed."
-                            : "Ready for your meme entry."}
+                          {isClosed
+                            ? "ROUND ENDED – SUBMISSIONS CLOSED"
+                            : isOpen
+                            ? "Ready for your meme entry."
+                            : "Submissions open when admin starts this round."}
                         </span>
                       </>
                     )}
@@ -151,17 +168,17 @@ export function RoundQuestionsPanel({
                     href={href}
                     className={cn(
                       "h-11 w-full text-xs font-semibold uppercase tracking-[0.18em]",
-                      !isSubmitted && !isClosed ? "crystal-btn-gold" : "crystal-btn-glass"
+                      !isSubmitted && isOpen ? "crystal-btn-gold" : "crystal-btn-glass"
                     )}
                   >
                     <span>
                       {isSubmitted
-                        ? isClosed
-                          ? "View Meme"
-                          : "View / Update Meme"
-                        : isClosed
-                        ? "Open Question"
-                        : "Create Meme"}
+                        ? isOpen
+                          ? "View / Update Meme"
+                          : "View Meme"
+                        : isOpen
+                        ? "Create Meme"
+                        : "Open Question"}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>

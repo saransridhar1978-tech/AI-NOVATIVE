@@ -154,3 +154,47 @@ export function validateEmail(email: string): boolean {
 export function createId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8).toUpperCase()}-${Date.now().toString(36).slice(-4)}`;
 }
+
+export type EffectiveRoundState = "not_started" | "open" | "closed";
+
+export function getEffectiveRoundState(
+  round: { enabled: boolean; status: string },
+  timer: { status: string; endsAt?: number | null },
+  serverNowMs: number
+): {
+  phase: EffectiveRoundState;
+  isExpired: boolean;
+  canSubmit: boolean;
+  statusBanner: string | null;
+} {
+  const hasEndsAt = typeof timer.endsAt === "number" && !Number.isNaN(timer.endsAt);
+  const isExpired =
+    timer.status === "completed" ||
+    (timer.status === "running" && hasEndsAt && serverNowMs >= (timer.endsAt as number));
+
+  if (!round.enabled || round.status === "closed" || round.status === "disabled" || isExpired) {
+    return {
+      phase: "closed",
+      isExpired,
+      canSubmit: false,
+      statusBanner: "ROUND ENDED – SUBMISSIONS CLOSED",
+    };
+  }
+  if (timer.status === "running" && hasEndsAt && serverNowMs < (timer.endsAt as number)) {
+    return {
+      phase: "open",
+      isExpired: false,
+      canSubmit: true,
+      statusBanner: null,
+    };
+  }
+  return {
+    phase: "not_started",
+    isExpired: false,
+    canSubmit: false,
+    statusBanner:
+      timer.status === "paused"
+        ? "Round Paused – Submissions Temporarily Disabled"
+        : "Round Not Started Yet – Awaiting Admin Start",
+  };
+}

@@ -21,7 +21,7 @@ import { CountdownTimer } from "@/components/ui/CountdownTimer";
 import { RoundCrystalCard } from "@/components/dashboard/RoundCrystalCard";
 import { CrystalModal } from "@/components/ui/CrystalModal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { cn, computeLeaderboard, formatDateTime } from "@/lib/utils";
+import { cn, computeLeaderboard, formatDateTime, getEffectiveRoundState } from "@/lib/utils";
 import type { ParticipantRoundState, RoundId } from "@/types/competition";
 
 const CrystalBackdrop = dynamic(
@@ -36,6 +36,7 @@ export default function ParticipantDashboardPage() {
     hydrated,
     currentTeam,
     getRemainingSeconds,
+    getServerNowMs,
     logoutAsync,
     markUnlockSeen,
     setActiveBroadcastRound,
@@ -54,6 +55,12 @@ export default function ParticipantDashboardPage() {
   const activeRoundId = state.settings.activeBroadcastRound;
   const activeTimer = state.timers[activeRoundId];
   const remaining = getRemainingSeconds(activeRoundId);
+  const serverNowMs = getServerNowMs();
+  const activeRoundEffective = getEffectiveRoundState(
+    state.rounds[activeRoundId],
+    activeTimer,
+    serverNowMs
+  );
 
   const teamSubmissions = useMemo(
     () => (currentTeam ? state.submissions.filter((s) => s.teamId === currentTeam.id) : []),
@@ -119,16 +126,11 @@ export default function ParticipantDashboardPage() {
   };
 
   const getRoundVisualState = (roundId: RoundId): ParticipantRoundState => {
-    const prog = activeTeam.roundProgress[roundId];
+    const eff = getEffectiveRoundState(state.rounds[roundId], state.timers[roundId], serverNowMs);
     const hasSub = teamSubmissions.some((s) => s.roundId === roundId);
-    if (prog === "winner" || prog === "finalist") return hasSub ? "submitted" : "available";
-    if (prog === "shortlisted") return "submitted";
-    if (prog === "submitted") return "submitted";
-    if (prog === "eligible") {
-      return state.timers[roundId].status === "completed" ? "completed" : "available";
-    }
-    if (prog === "rejected") return "completed";
-    return "locked";
+    if (eff.phase === "open") return hasSub ? "submitted" : "available";
+    if (eff.phase === "closed") return "completed";
+    return hasSub ? "submitted" : "available";
   };
 
   const handleLogout = () => {
@@ -278,8 +280,13 @@ export default function ParticipantDashboardPage() {
             roundTitle={state.rounds[activeRoundId].title}
             remainingSeconds={remaining}
             durationSeconds={activeTimer.durationSeconds}
-            status={activeTimer.status}
+            status={activeRoundEffective.phase === "closed" ? "completed" : activeTimer.status}
           />
+          {activeRoundEffective.phase === "closed" && (
+            <div className="mx-auto mt-5 max-w-4xl rounded-2xl border border-gold-500/45 bg-purple-900/50 px-5 py-3 text-center font-display text-xs font-semibold uppercase tracking-[0.24em] text-gold-200">
+              ROUND ENDED – SUBMISSIONS CLOSED
+            </div>
+          )}
         </motion.section>
 
         {/* EXACTLY THREE ROUND CARDS — HORIZONTAL ROW ON DESKTOP */}
@@ -297,7 +304,7 @@ export default function ParticipantDashboardPage() {
               </h2>
             </div>
             <p className="text-xs text-purple-300">
-              Admin shortlisting unlocks Round 2 &amp; Round 3 sequentially.
+              All registered teams participate whenever the admin starts a round.
             </p>
           </div>
 
@@ -305,6 +312,7 @@ export default function ParticipantDashboardPage() {
             {([1, 2, 3] as RoundId[]).map((roundId) => {
               const round = state.rounds[roundId];
               const visualState = getRoundVisualState(roundId);
+              const eff = getEffectiveRoundState(round, state.timers[roundId], serverNowMs);
               const shortlistedForNext =
                 (roundId === 1 && activeTeam.roundProgress[1] === "shortlisted") ||
                 (roundId === 2 && activeTeam.roundProgress[2] === "shortlisted");
@@ -321,6 +329,7 @@ export default function ParticipantDashboardPage() {
                   key={roundId}
                   round={round}
                   visualState={visualState}
+                  roundPhase={eff.phase}
                   shortlistedForNext={shortlistedForNext}
                   shouldPlayUnlock={shouldPlayUnlock}
                   reducedMotion={state.settings.reducedMotion}

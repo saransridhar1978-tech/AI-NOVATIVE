@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatHMS, computeLeaderboard, exportLeaderboardToCsv, validateEmail } from "../src/lib/utils.ts";
+import { formatHMS, computeLeaderboard, exportLeaderboardToCsv, validateEmail, getEffectiveRoundState } from "../src/lib/utils.ts";
 import {
   teamRegistrationSchema,
   judgeScoreSchema,
@@ -297,5 +297,42 @@ describe("AI NOVATIVE – MEME MAKER Domain & Validation", () => {
       }).success,
       false
     );
+  });
+
+  it("derives authoritative round phase (not_started / open / closed) from server timer endsAt", () => {
+    const now = 1_700_000_000_000;
+    const ns = getEffectiveRoundState(
+      { enabled: true, status: "open" },
+      { status: "waiting", endsAt: null },
+      now
+    );
+    assert.equal(ns.phase, "not_started");
+    assert.equal(ns.canSubmit, false);
+
+    const open = getEffectiveRoundState(
+      { enabled: true, status: "open" },
+      { status: "running", endsAt: now + 60_000 },
+      now
+    );
+    assert.equal(open.phase, "open");
+    assert.equal(open.canSubmit, true);
+
+    const expired = getEffectiveRoundState(
+      { enabled: true, status: "open" },
+      { status: "running", endsAt: now },
+      now
+    );
+    assert.equal(expired.phase, "closed");
+    assert.equal(expired.canSubmit, false);
+    assert.equal(expired.isExpired, true);
+    assert.equal(expired.statusBanner, "ROUND ENDED – SUBMISSIONS CLOSED");
+
+    const manualClosed = getEffectiveRoundState(
+      { enabled: true, status: "closed" },
+      { status: "completed", endsAt: now + 60_000 },
+      now
+    );
+    assert.equal(manualClosed.phase, "closed");
+    assert.equal(manualClosed.canSubmit, false);
   });
 });

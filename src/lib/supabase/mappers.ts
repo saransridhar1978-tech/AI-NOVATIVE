@@ -41,6 +41,8 @@ export function mapTimerRow(t: Row): RoundTimer {
     remainingSeconds: Number(t.remaining_seconds ?? 2700),
     status: (t.status as RoundTimer["status"]) ?? "waiting",
     lastStartedAt: t.last_started_at ? new Date(String(t.last_started_at)).getTime() : null,
+    startedAt: t.started_at ? new Date(String(t.started_at)).getTime() : null,
+    endsAt: t.ends_at ? new Date(String(t.ends_at)).getTime() : null,
     updatedAt: String(t.updated_at ?? new Date().toISOString()),
   };
 }

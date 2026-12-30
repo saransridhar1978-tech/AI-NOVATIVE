@@ -28,7 +28,9 @@ export async function PATCH(request: Request) {
   const nowIso = new Date(nowMs).toISOString();
 
   let liveRemaining = current.remaining_seconds;
-  if (current.status === "running" && current.last_started_at) {
+  if (current.status === "running" && current.ends_at) {
+    liveRemaining = Math.max(0, Math.ceil((new Date(current.ends_at).getTime() - nowMs) / 1000));
+  } else if (current.status === "running" && current.last_started_at) {
     const elapsed = Math.floor(Math.max(0, nowMs - new Date(current.last_started_at).getTime()) / 1000);
     liveRemaining = Math.max(0, current.remaining_seconds - elapsed);
   }
@@ -41,32 +43,44 @@ export async function PATCH(request: Request) {
       duration_seconds: nextDur,
       remaining_seconds: nextDur,
       status: "waiting",
+      started_at: null,
       last_started_at: null,
+      ends_at: null,
     };
   } else if (action === "start" || action === "resume") {
+    const nextRem = liveRemaining === 0 ? current.duration_seconds : liveRemaining;
+    const endsAtIso = new Date(nowMs + nextRem * 1000).toISOString();
     patch = {
       ...patch,
-      remaining_seconds: liveRemaining === 0 ? current.duration_seconds : liveRemaining,
+      remaining_seconds: nextRem,
       status: "running",
+      started_at: current.started_at ?? nowIso,
       last_started_at: nowIso,
+      ends_at: endsAtIso,
     };
-    await auth.supabase
-      .from("competition_settings")
-      .update({ active_broadcast_round: roundId, updated_by: auth.user.id })
-      .eq("id", 1);
+    await Promise.all([
+      auth.supabase.from("rounds").update({ status: "open", enabled: true }).eq("id", roundId),
+      auth.supabase
+        .from("competition_settings")
+        .update({ active_broadcast_round: roundId, updated_by: auth.user.id })
+        .eq("id", 1),
+    ]);
   } else if (action === "pause") {
     patch = {
       ...patch,
       remaining_seconds: liveRemaining,
       status: "paused",
       last_started_at: null,
+      ends_at: null,
     };
   } else if (action === "reset") {
     patch = {
       ...patch,
       remaining_seconds: current.duration_seconds,
       status: "waiting",
+      started_at: null,
       last_started_at: null,
+      ends_at: null,
     };
   } else if (action === "stop") {
     patch = {
@@ -74,7 +88,9 @@ export async function PATCH(request: Request) {
       remaining_seconds: 0,
       status: "completed",
       last_started_at: null,
+      ends_at: nowIso,
     };
+    await auth.supabase.from("rounds").update({ status: "closed" }).eq("id", roundId);
   }
 
   const { data: updated, error: updateErr } = await auth.supabase

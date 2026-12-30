@@ -87,10 +87,10 @@ export function CountdownTimer({
   }
 
   const statusCopy: Record<TimerStatus, string> = {
-    waiting: "Awaiting Curator Start Signal",
-    running: "Live Competition Countdown",
+    waiting: "Awaiting Admin Start Signal",
+    running: "Official Synchronized Countdown",
     paused: "Countdown Temporarily Paused",
-    completed: "Time Window Concluded",
+    completed: "ROUND ENDED – SUBMISSIONS CLOSED",
   };
 
   return (
@@ -191,7 +191,7 @@ export function CountdownTimer({
                 />
               </div>
               <div className="mt-2.5 flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-purple-300/85">
-                <span>Local Sync Ready</span>
+                <span>Server Synchronized</span>
                 <span className="text-gold-300/90">{Math.round(progress)}% Remaining</span>
               </div>
             </div>

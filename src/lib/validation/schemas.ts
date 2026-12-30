@@ -75,10 +75,12 @@ export const judgeScoreSchema = z.object({
 
 export const roundConfigPatchSchema = z.object({
   roundId: roundIdSchema,
+  action: z.enum(["start_round", "close_round"]).optional(),
+  durationSeconds: z.number().int().min(10).max(86400).optional(),
   status: z.enum(["open", "closed", "disabled"]).optional(),
   enabled: z.boolean().optional(),
   instructions: z.string().trim().min(10).max(2500).optional(),
-  deadlineAt: z.string().datetime().optional(),
+  deadlineAt: z.string().datetime().nullable().optional(),
 });
 
 export const timerUpdateSchema = z.object({

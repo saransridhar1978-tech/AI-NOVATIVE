@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
   CheckSquare,
+  Clock,
   FileText,
   Images,
   Lock,
   Play,
   Power,
-  RotateCcw,
   ScrollText,
   Users,
   XCircle,
@@ -18,6 +18,7 @@ import {
 import { useDemoStore } from "@/context/DemoStoreContext";
 import { ConfirmCrystalModal, CrystalModal } from "@/components/ui/CrystalModal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { formatHMS, getEffectiveRoundState } from "@/lib/utils";
 import type { RoundId } from "@/types/competition";
 
 type PendingConfirm = {
@@ -28,8 +29,36 @@ type PendingConfirm = {
 } | null;
 
 export default function RoundManagementPage() {
-  const { state, updateRoundConfig, rejectTeamInRound } = useDemoStore();
+  const {
+    state,
+    getRemainingSeconds,
+    getServerNowMs,
+    startRoundAsync,
+    closeRoundAsync,
+    updateRoundConfig,
+    rejectTeamInRound,
+    pushToast,
+  } = useDemoStore();
   const [confirm, setConfirm] = useState<PendingConfirm>(null);
+
+  const [draftMinutes, setDraftMinutes] = useState<Record<RoundId, string>>({
+    1: "60",
+    2: "30",
+    3: "30",
+  });
+  const [busyRound, setBusyRound] = useState<RoundId | null>(null);
+
+  useEffect(() => {
+    setDraftMinutes({
+      1: String(Math.max(1, Math.round(state.timers[1].durationSeconds / 60))),
+      2: String(Math.max(1, Math.round(state.timers[2].durationSeconds / 60))),
+      3: String(Math.max(1, Math.round(state.timers[3].durationSeconds / 60))),
+    });
+  }, [
+    state.timers[1].durationSeconds,
+    state.timers[2].durationSeconds,
+    state.timers[3].durationSeconds,
+  ]);
 
   const [editInstructionsRound, setEditInstructionsRound] = useState<RoundId | null>(null);
   const [instructionsDraft, setInstructionsDraft] = useState("");
@@ -54,6 +83,8 @@ export default function RoundManagementPage() {
     setEditDeadlineRound(roundId);
   };
 
+  const serverNowMs = getServerNowMs();
+
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       <div>
@@ -64,21 +95,32 @@ export default function RoundManagementPage() {
           Round Management
         </h1>
         <p className="mt-1 text-sm text-purple-200/85">
-          Independently open, close, instruct, schedule, and review all three competition rounds.
+          Configure questions, instructions, and timer duration. Starting a round opens it to all
+          registered teams with an automatic server-side countdown and auto-close at zero.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {([1, 2, 3] as RoundId[]).map((roundId) => {
           const round = state.rounds[roundId];
-          const participants = state.teams.filter((t) => t.roundProgress[roundId] !== "locked");
+          const timer = state.timers[roundId];
+          const remaining = getRemainingSeconds(roundId);
+          const { formatted } = formatHMS(remaining);
+          const effective = getEffectiveRoundState(round, timer, serverNowMs);
           const subs = state.submissions.filter((s) => s.roundId === roundId);
-          const shortlisted = state.teams.filter(
-            (t) =>
-              t.roundProgress[roundId] === "shortlisted" ||
-              t.roundProgress[roundId] === "finalist" ||
-              t.roundProgress[roundId] === "winner"
-          );
+          const publishedQCount = state.questions.filter(
+            (q) => q.roundId === roundId && q.status === "published"
+          ).length;
+          const expectedQCount = roundId === 1 ? 5 : roundId === 2 ? 3 : 2;
+          const participants = state.teams.filter((t) => t.registrationStatus === "active");
+          const isBusy = busyRound === roundId;
+
+          const statusLabel =
+            effective.phase === "open"
+              ? "Open"
+              : effective.phase === "closed"
+              ? "Closed"
+              : "Not Started";
 
           return (
             <section
@@ -92,13 +134,22 @@ export default function RoundManagementPage() {
                   className="h-full w-full object-cover opacity-80"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900 via-charcoal-900/35 to-transparent" />
-                <div className="absolute left-5 right-5 top-4 flex items-center justify-between">
+                <div className="absolute left-5 right-5 top-4 flex items-center justify-between gap-2">
                   <span className="font-display text-[11px] font-semibold uppercase tracking-[0.24em] text-gold-300">
                     {round.code}
                   </span>
-                  <div className="flex gap-1.5">
-                    <StatusBadge variant={round.status} />
-                    {!round.enabled && <StatusBadge variant="disabled" />}
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    <StatusBadge
+                      variant={
+                        effective.phase === "open"
+                          ? "open"
+                          : effective.phase === "closed"
+                          ? "closed"
+                          : "waiting"
+                      }
+                      label={statusLabel}
+                    />
+                    <StatusBadge variant={timer.status} />
                   </div>
                 </div>
                 <div className="absolute bottom-4 left-5 right-5">
@@ -110,6 +161,48 @@ export default function RoundManagementPage() {
               </div>
 
               <div className="relative z-10 flex flex-1 flex-col gap-5 p-5 sm:p-6">
+                {/* Authoritative Timer & Duration Control */}
+                <div className="rounded-2xl border border-gold-500/24 bg-charcoal-950/60 p-4">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-300">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3 w-3 text-gold-300" />
+                      <span>Remaining Time</span>
+                    </span>
+                    <span className="text-gold-300">
+                      {effective.phase === "open"
+                        ? "Auto-closes at 00:00:00"
+                        : effective.phase === "closed"
+                        ? "Ended"
+                        : "Ready"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-center font-display text-3xl font-semibold tracking-wider tabular-nums-gold gold-static-text">
+                    {formatted}
+                  </p>
+
+                  <div className="mt-3 flex items-end gap-2">
+                    <div className="flex-1">
+                      <label
+                        htmlFor={`round-${roundId}-duration`}
+                        className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-300"
+                      >
+                        Timer Duration (Minutes)
+                      </label>
+                      <input
+                        id={`round-${roundId}-duration`}
+                        type="number"
+                        min={1}
+                        max={1440}
+                        value={draftMinutes[roundId]}
+                        onChange={(e) =>
+                          setDraftMinutes((prev) => ({ ...prev, [roundId]: e.target.value }))
+                        }
+                        className="crystal-input h-9 px-3 text-sm tabular-nums-gold"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Quick stats */}
                 <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
                   <div className="rounded-xl border border-gold-500/15 bg-charcoal-950/50 py-2.5">
@@ -122,57 +215,77 @@ export default function RoundManagementPage() {
                   </div>
                   <div className="rounded-xl border border-gold-500/15 bg-charcoal-950/50 py-2.5">
                     <p className="font-display text-xl font-semibold text-gold-300">
+                      {publishedQCount}/{expectedQCount}
+                    </p>
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-purple-300">
+                      Questions
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-gold-500/15 bg-charcoal-950/50 py-2.5">
+                    <p className="font-display text-xl font-semibold text-gold-200">
                       {subs.length}
                     </p>
                     <p className="text-[10px] uppercase tracking-[0.14em] text-purple-300">
                       Memes
                     </p>
                   </div>
-                  <div className="rounded-xl border border-gold-500/15 bg-charcoal-950/50 py-2.5">
-                    <p className="font-display text-xl font-semibold text-gold-200">
-                      {shortlisted.length}
-                    </p>
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-purple-300">
-                      Advanced
-                    </p>
-                  </div>
                 </div>
 
-                {/* Primary Lifecycle Actions */}
+                {/* Primary Round Lifecycle Actions */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() =>
+                    disabled={isBusy}
+                    onClick={() => {
+                      const mins = Number(draftMinutes[roundId]);
+                      const secs = !Number.isNaN(mins) && mins >= 1 ? Math.round(mins * 60) : timer.durationSeconds;
                       setConfirm({
-                        title: `Open Round ${roundId}?`,
-                        description: `Opening ${round.title} enables eligible teams to upload their meme entries.`,
-                        confirmLabel: "Open Round",
-                        action: () =>
-                          updateRoundConfig(
-                            roundId,
-                            { status: "open", enabled: true },
-                            `Opened Round ${roundId} for participant submissions.`
-                          ),
-                      })
-                    }
+                        title: `Start Round ${roundId}?`,
+                        description: `Sets ${round.title} to OPEN for ALL registered teams (overrides shortlist restrictions), enables all published questions, and starts the official ${Math.round(
+                          secs / 60
+                        )}-minute server timer. The round closes automatically at zero.`,
+                        confirmLabel: "Start Round",
+                        action: () => {
+                          setBusyRound(roundId);
+                          void startRoundAsync(roundId, secs).then((res) => {
+                            setBusyRound(null);
+                            if (!res.ok) {
+                              pushToast({
+                                title: `Could not start Round ${roundId}`,
+                                description: res.error,
+                                tone: "alert",
+                              });
+                            }
+                          });
+                        },
+                      });
+                    }}
                     className="crystal-btn-gold h-10 text-[11px] uppercase tracking-[0.14em]"
                   >
                     <Play className="h-3.5 w-3.5" />
-                    <span>Open Round</span>
+                    <span>{effective.phase === "open" ? "Restart Round" : "Start Round"}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={isBusy || effective.phase === "closed"}
                     onClick={() =>
                       setConfirm({
                         title: `Close Round ${roundId}?`,
-                        description: `Closing ${round.title} temporarily blocks new submissions until reopened.`,
+                        description: `Immediately stops the timer and closes new submissions for ${round.title}. All existing submitted memes are preserved.`,
                         confirmLabel: "Close Round",
-                        action: () =>
-                          updateRoundConfig(
-                            roundId,
-                            { status: "closed" },
-                            `Closed Round ${roundId} submissions.`
-                          ),
+                        action: () => {
+                          setBusyRound(roundId);
+                          void closeRoundAsync(roundId).then((res) => {
+                            setBusyRound(null);
+                            if (!res.ok) {
+                              pushToast({
+                                title: `Could not close Round ${roundId}`,
+                                description: res.error,
+                                tone: "alert",
+                              });
+                            }
+                          });
+                        },
                       })
                     }
                     className="crystal-btn-glass h-10 text-[11px] uppercase tracking-[0.14em]"
@@ -180,51 +293,9 @@ export default function RoundManagementPage() {
                     <Lock className="h-3.5 w-3.5" />
                     <span>Close Round</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirm({
-                        title: round.enabled ? `Disable Round ${roundId}?` : `Enable Round ${roundId}?`,
-                        description: round.enabled
-                          ? "Participants will see this round as disabled until restored."
-                          : "Re-enables visibility and entry access for eligible teams.",
-                        confirmLabel: round.enabled ? "Disable" : "Enable",
-                        action: () =>
-                          updateRoundConfig(
-                            roundId,
-                            { enabled: !round.enabled },
-                            `${!round.enabled ? "Enabled" : "Disabled"} Round ${roundId}.`
-                          ),
-                      })
-                    }
-                    className="crystal-btn-glass h-10 text-[11px] uppercase tracking-[0.14em]"
-                  >
-                    <Power className="h-3.5 w-3.5" />
-                    <span>{round.enabled ? "Disable" : "Enable"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirm({
-                        title: `Reopen Round ${roundId}?`,
-                        description: `Reopens ${round.title} and sets status back to Open for eligible teams.`,
-                        confirmLabel: "Reopen Round",
-                        action: () =>
-                          updateRoundConfig(
-                            roundId,
-                            { status: "open", enabled: true },
-                            `Reopened Round ${roundId}.`
-                          ),
-                      })
-                    }
-                    className="crystal-btn-glass h-10 text-[11px] uppercase tracking-[0.14em]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Reopen</span>
-                  </button>
                 </div>
 
-                {/* Config & Review Controls */}
+                {/* Config & Review Controls — Set Questions strictly ABOVE Set Instructions */}
                 <div className="space-y-2 border-t border-gold-500/18 pt-4">
                   <Link
                     href={`/admin/questions?round=${roundId}`}
@@ -247,7 +318,31 @@ export default function RoundManagementPage() {
                     className="crystal-btn-glass h-9 w-full justify-start px-3.5 text-xs"
                   >
                     <CalendarClock className="h-3.5 w-3.5 text-gold-300" />
-                    <span>Set Deadline</span>
+                    <span>Reference Schedule (Optional)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirm({
+                        title: round.enabled
+                          ? `Disable Round ${roundId}?`
+                          : `Enable Round ${roundId}?`,
+                        description: round.enabled
+                          ? "Disables submissions and marks the round closed until restarted."
+                          : "Restores round visibility in the Participant Portal.",
+                        confirmLabel: round.enabled ? "Disable" : "Enable",
+                        action: () =>
+                          updateRoundConfig(
+                            roundId,
+                            { enabled: !round.enabled },
+                            `${!round.enabled ? "Enabled" : "Disabled"} Round ${roundId}.`
+                          ),
+                      })
+                    }
+                    className="crystal-btn-glass h-9 w-full justify-start px-3.5 text-xs"
+                  >
+                    <Power className="h-3.5 w-3.5 text-gold-300" />
+                    <span>{round.enabled ? "Disable Round" : "Enable Round"}</span>
                   </button>
                   <Link
                     href="/admin/teams"
@@ -292,7 +387,7 @@ export default function RoundManagementPage() {
         open={editInstructionsRound !== null}
         onClose={() => setEditInstructionsRound(null)}
         title={editInstructionsRound ? `Round ${editInstructionsRound} Instructions` : ""}
-        subtitle="Changes appear immediately inside the Participant Submission Studio."
+        subtitle="Changes appear immediately inside the Participant Portal."
       >
         <textarea
           rows={6}
@@ -326,15 +421,16 @@ export default function RoundManagementPage() {
         </div>
       </CrystalModal>
 
-      {/* Deadline Editor Modal */}
+      {/* Optional Reference Schedule Modal (Never blocks submissions) */}
       <CrystalModal
         open={editDeadlineRound !== null}
         onClose={() => setEditDeadlineRound(null)}
-        title={editDeadlineRound ? `Round ${editDeadlineRound} Deadline` : ""}
+        title={editDeadlineRound ? `Round ${editDeadlineRound} Reference Schedule (Optional)` : ""}
+        subtitle="Informational only — submission closing is controlled strictly by the official round timer and Close Round button."
         maxWidthClass="max-w-md"
       >
         <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-300">
-          Target Submission Timestamp
+          Optional Display Timestamp
         </label>
         <input
           type="datetime-local"
@@ -353,17 +449,17 @@ export default function RoundManagementPage() {
           <button
             type="button"
             onClick={() => {
-              if (!editDeadlineRound || !deadlineDraft) return;
+              if (!editDeadlineRound) return;
               updateRoundConfig(
                 editDeadlineRound,
-                { deadlineIso: new Date(deadlineDraft).toISOString() },
-                `Updated deadline for Round ${editDeadlineRound}.`
+                { deadlineIso: deadlineDraft ? new Date(deadlineDraft).toISOString() : "" },
+                `Updated optional schedule note for Round ${editDeadlineRound}.`
               );
               setEditDeadlineRound(null);
             }}
             className="crystal-btn-gold px-5 py-2.5 text-xs uppercase tracking-[0.16em]"
           >
-            Save Deadline
+            Save Schedule
           </button>
         </div>
       </CrystalModal>
@@ -378,11 +474,7 @@ export default function RoundManagementPage() {
         {rejectModalRound && (
           <div className="space-y-2.5">
             {state.teams
-              .filter(
-                (t) =>
-                  t.roundProgress[rejectModalRound] !== "locked" &&
-                  t.roundProgress[rejectModalRound] !== "rejected"
-              )
+              .filter((t) => t.roundProgress[rejectModalRound] !== "rejected")
               .map((team) => (
                 <div
                   key={team.id}

@@ -106,6 +106,8 @@ export const INITIAL_TIMERS: Record<RoundId, RoundTimer> = {
     remainingSeconds: 3600,
     status: "waiting",
     lastStartedAt: null,
+    startedAt: null,
+    endsAt: null,
     updatedAt: "",
   },
   2: {
@@ -114,6 +116,8 @@ export const INITIAL_TIMERS: Record<RoundId, RoundTimer> = {
     remainingSeconds: 1800,
     status: "waiting",
     lastStartedAt: null,
+    startedAt: null,
+    endsAt: null,
     updatedAt: "",
   },
   3: {
@@ -122,6 +126,8 @@ export const INITIAL_TIMERS: Record<RoundId, RoundTimer> = {
     remainingSeconds: 1800,
     status: "waiting",
     lastStartedAt: null,
+    startedAt: null,
+    endsAt: null,
     updatedAt: "",
   },
 };
